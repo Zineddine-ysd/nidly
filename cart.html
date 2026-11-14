@@ -904,16 +904,22 @@ fbq('track', 'PageView');
   let YAL_FEES      = null; // fees pour la wilaya sélectionnée
   let YAL_COMMUNES  = [];   // communes Yalidine de la wilaya choisie
 
+  // Tri A → Z à la française (insensible aux accents et à la casse)
+  const AZ = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+  function sortAZ(list) { return [...list].sort((a, b) => AZ.compare(String(a?.name || ''), String(b?.name || ''))); }
+  function escAttr(v) { return String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+
   async function loadWilayas() {
     try {
       const res = await fetch(`${API_URL}/api/yalidine/wilayas`);
       const data = await res.json();
-      YAL_WILAYAS = (data?.data || []).filter(w => w.is_deliverable);
+      // Tri alphabétique A → Z (accents ignorés : Béjaïa avec les B, etc.)
+      YAL_WILAYAS = sortAZ((data?.data || []).filter(w => w.is_deliverable));
       const sel = document.getElementById('wilayaSelect');
       sel.innerHTML = `<option value="">${t('selectWilaya')}</option>` +
         YAL_WILAYAS.map(w => {
           const code = String(w.id).padStart(2, '0');
-          return `<option value="${w.id}">${code} — ${w.name}</option>`;
+          return `<option value="${w.id}" data-name="${escAttr(w.name)}">${w.name} (${code})</option>`;
         }).join('');
     } catch (e) { console.error('Wilayas Yalidine error', e); }
   }
@@ -938,7 +944,7 @@ fbq('track', 'PageView');
       ]);
 
       const commData = await commRes.json();
-      YAL_COMMUNES = (commData?.data || []).filter(c => c.is_deliverable);
+      YAL_COMMUNES = sortAZ((commData?.data || []).filter(c => c.is_deliverable));
 
       if (feesRes.ok) {
         const feesData = await feesRes.json();
@@ -989,7 +995,7 @@ fbq('track', 'PageView');
     try {
       const res = await fetch(`${API_URL}/api/yalidine/centers?wilaya_id=${wilayaId}`);
       const data = await res.json();
-      const centers = data?.data || [];
+      const centers = sortAZ(data?.data || []);
       bureauLoading.classList.remove('show');
       stopdeskSel.disabled = false;
       if (!centers.length) {
@@ -997,7 +1003,7 @@ fbq('track', 'PageView');
       } else {
         stopdeskSel.innerHTML = '<option value="">— Choisir votre bureau —</option>' +
           centers.map(c =>
-            `<option value="${c.center_id}" data-name="${c.name}" data-commune="${c.commune_name}" data-wilaya="${c.wilaya_name}">${c.name} — ${c.commune_name}</option>`
+            `<option value="${c.center_id}" data-name="${escAttr(c.name)}" data-commune="${escAttr(c.commune_name)}" data-wilaya="${escAttr(c.wilaya_name)}">${c.name} — ${c.commune_name}</option>`
           ).join('');
       }
     } catch {
@@ -1149,9 +1155,9 @@ fbq('track', 'PageView');
     let wilaya_name, commune_name;
     if (shipping_type === 'desk' && stopdeskOpt?.dataset?.commune) {
       commune_name = stopdeskOpt.dataset.commune;
-      wilaya_name  = stopdeskOpt.dataset.wilaya || wilayaSel?.options[wilayaSel?.selectedIndex]?.text?.split(' — ')[1] || null;
+      wilaya_name  = stopdeskOpt.dataset.wilaya || wilayaSel?.selectedOptions?.[0]?.dataset?.name || null;
     } else {
-      wilaya_name  = wilayaSel?.options[wilayaSel?.selectedIndex]?.text?.split(' — ')[1] || null;
+      wilaya_name  = wilayaSel?.selectedOptions?.[0]?.dataset?.name || null;
       commune_name = communeSel?.options[communeSel?.selectedIndex]?.text || null;
     }
 

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Réglages — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.tpl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+@media (max-width: 760px) { .tpl-grid { grid-template-columns: 1fr; } }
+.tpl-card { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .8rem .9rem; background: #fffdf9; }
+.tpl-card h4 { font-size: .86rem; margin-bottom: .4rem; display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.tpl-card textarea { width: 100%; min-height: 120px; padding: .5rem .6rem; border: 1.5px solid var(--border); border-radius: .4rem; font-size: .82rem; line-height: 1.45; background: var(--cream); resize: vertical; }
+.tpl-card textarea:focus { outline: none; border-color: var(--terracotta); background: white; }
+.preview { white-space: pre-wrap; font-size: .8rem; background: #E7F8EE; border-radius: .6rem .6rem .6rem 0; padding: .55rem .7rem; margin-top: .5rem; color: #123; max-height: 160px; overflow-y: auto; }
+.placeholders { display: flex; flex-wrap: wrap; gap: .3rem; }
+.placeholders code { background: var(--cream2); padding: .12rem .45rem; border-radius: .3rem; font-size: .76rem; cursor: pointer; }
+.placeholders code:hover { background: #E8DDD8; }
+.kv { display: grid; grid-template-columns: 220px 1fr; gap: .45rem 1rem; font-size: .85rem; }
+.kv dt { color: var(--bark); }
+.kv dd { word-break: break-all; }
+@media (max-width: 560px) { .kv { grid-template-columns: 1fr; } }
+.save-bar { position: sticky; bottom: 0; background: rgba(250,247,242,.95); backdrop-filter: blur(6px); padding: .8rem 0; display: flex; gap: .6rem; justify-content: flex-end; border-top: 1px solid var(--border); z-index: 40; }
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+
+<div class="container" style="max-width:980px;">
+  <div id="configBanner"></div>
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Réglages</h1>
+      <div class="page-sub" id="persistInfo"></div>
+    </div>
+  </div>
+
+  <!-- WhatsApp -->
+  <div class="panel">
+    <h2>💬 WhatsApp</h2>
+    <p class="panel-sub">Utilisé par les boutons WhatsApp des pages Commandes et Livraisons.</p>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Mon numéro WhatsApp (admin)</label>
+        <input type="tel" id="sWa" placeholder="213551901977">
+        <span class="form-hint">Format international sans + (ex : 213551901977). Sert au bouton « Envoyer le récap sur MON WhatsApp ».</span>
+      </div>
+      <div class="form-group">
+        <label>Nom de la boutique</label>
+        <input type="text" id="sShop" placeholder="Nidly">
+      </div>
+    </div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>Lien de suivi des colis <small>(optionnel)</small></label>
+        <input type="url" id="sTrackUrl" placeholder="https://…{tracking}">
+        <span class="form-hint">Si tu mets un lien avec <code>{tracking}</code>, il sera ajouté au message « Colis expédié » via <code>{lien_suivi}</code>. Laisse vide si tu ne veux pas de lien.</span>
+      </div>
+    </div>
+    <div class="section-title">Modèles de messages</div>
+    <p class="form-hint" style="margin-bottom:.5rem;">Variables disponibles (clique pour copier) :</p>
+    <div class="placeholders" id="placeholders" style="margin-bottom:1rem;"></div>
+    <div class="tpl-grid" id="templates"></div>
+  </div>
+
+  <!-- Colis par défaut -->
+  <div class="panel">
+    <h2>📦 Colis Yalidine par défaut</h2>
+    <p class="panel-sub">Valeurs pré-remplies quand tu crées un colis (tu peux toujours les changer au moment de l'envoi).</p>
+    <div class="form-row">
+      <div class="form-group"><label>Poids (kg)</label><input type="number" id="pWeight" min="0" step="0.1"></div>
+      <div class="form-group"><label>Longueur (cm)</label><input type="number" id="pLength" min="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Largeur (cm)</label><input type="number" id="pWidth" min="0"></div>
+      <div class="form-group"><label>Hauteur (cm)</label><input type="number" id="pHeight" min="0"></div>
+    </div>
+    <label class="checkbox-row"><input type="checkbox" id="pInsurance"> Assurance activée par défaut</label>
+    <label class="checkbox-row"><input type="checkbox" id="pFree"> Livraison gratuite par défaut (frais payés par moi)</label>
+  </div>
+
+  <!-- Calculateur -->
+  <div class="panel">
+    <h2>🧮 Calculateur de préparation</h2>
+    <p class="panel-sub">Composition des lots en boîtes XL / L / M et nombre de boîtes par carton.</p>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th></th><th>XL</th><th>L</th><th>M</th></tr></thead>
+        <tbody id="calcBody"></tbody>
+      </table>
+    </div>
+    <div class="form-row" style="margin-top:.8rem;">
+      <div class="form-group">
+        <label>Commandes test à exclure (nom du client)</label>
+        <input type="text" id="cTest" placeholder="zineddine yessad">
+        <span class="form-hint">Les commandes à 0 DA de ce client sont ignorées dans le calcul.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Yalidine -->
+  <div class="panel">
+    <h2>🚚 Connexion Yalidine</h2>
+    <p class="panel-sub">Ces paramètres se règlent dans les variables d'environnement du serveur (Render → Environment).</p>
+    <dl class="kv" id="yalInfo"></dl>
+    <div class="dialog-btns" style="justify-content:flex-start;">
+      <button class="btn btn-violet btn-sm" id="btnSync" type="button">🔄 Synchroniser les colis maintenant</button>
+      <button class="btn btn-ghost btn-sm" id="btnCache" type="button">🧹 Recharger wilayas / communes / tarifs</button>
+      <button class="btn btn-ghost btn-sm" id="btnRecheck" type="button">🛠 Revérifier la base de données</button>
+    </div>
+  </div>
+
+  <div class="save-bar">
+    <button class="btn btn-ghost" id="btnReset" type="button">Remettre les modèles par défaut</button>
+    <button class="btn btn-primary" id="btnSave" type="button">💾 Enregistrer les réglages</button>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script>
+renderNav('settings.html');
+
+const TPL_META = [
+  ['confirm', '✅ Demander la confirmation'],
+  ['shipped', '📦 Colis expédié'],
+  ['delivery', '🛵 En cours de livraison'],
+  ['stopdesk', '📍 Arrivé au bureau'],
+  ['no_answer', '📞 Client injoignable'],
+  ['custom', '✍️ Message libre']
+];
+const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut'];
+const SAMPLE_ORDER = {
+  id: '3f2a9c1e-0000-0000-0000-000000000000',
+  customer: { name: 'Amina Benali', phone: '0550123456', address: 'Bureau Alger Centre' },
+  items: [{ name: 'Lot Standard', qty: 1, price: 3600 }, { name: 'Lot Mini', qty: 2, price: 2200 }],
+  shipping_type: 'desk', stopdesk_name: 'Alger Centre', wilaya_name: 'Alger', commune_name: 'Alger Centre',
+  shipping_price: 400, total_amount: 8400, yalidine_tracking: 'yal-ABC123', yalidine_status: 'Sorti en livraison', status: 'shipped', createdAt: new Date().toISOString()
+};
+let defaults = DEFAULT_SETTINGS_CLIENT;
+
+function currentDraft() {
+  const tpl = {};
+  TPL_META.forEach(([k]) => { tpl[k] = document.getElementById('tpl-' + k).value; });
+  const calc = { exclude_test_name: document.getElementById('cTest').value.trim() };
+  ['mini', 'standard', 'mega', 'carton'].forEach(g => {
+    calc[g] = {};
+    ['XL', 'L', 'M'].forEach(s => { calc[g][s] = parseFloat(document.getElementById(`c-${g}-${s}`).value) || 0; });
+  });
+  return {
+    admin_whatsapp: document.getElementById('sWa').value.replace(/\D/g, ''),
+    shop_name: document.getElementById('sShop').value.trim(),
+    tracking_url: document.getElementById('sTrackUrl').value.trim(),
+    wa_templates: tpl,
+    parcel_defaults: {
+      weight: parseFloat(document.getElementById('pWeight').value) || 0,
+      length: parseFloat(document.getElementById('pLength').value) || 0,
+      width: parseFloat(document.getElementById('pWidth').value) || 0,
+      height: parseFloat(document.getElementById('pHeight').value) || 0,
+      do_insurance: document.getElementById('pInsurance').checked,
+      freeshipping: document.getElementById('pFree').checked
+    },
+    calculator: calc
+  };
+}
+
+function refreshPreviews() {
+  const draft = currentDraft();
+  const vars = orderVars(SAMPLE_ORDER, { ...SETTINGS, ...draft });
+  TPL_META.forEach(([k]) => {
+    document.getElementById('prev-' + k).textContent = fillTemplate(draft.wa_templates[k], vars);
+  });
+}
+
+function fill(s) {
+  document.getElementById('sWa').value = s.admin_whatsapp || '';
+  document.getElementById('sShop').value = s.shop_name || '';
+  document.getElementById('sTrackUrl').value = s.tracking_url || '';
+  document.getElementById('templates').innerHTML = TPL_META.map(([k, label]) => `
+    <div class="tpl-card">
+      <h4>${esc(label)} <button type="button" class="btn-xs btn-xs-wa" data-test="${k}">Tester sur mon WhatsApp</button></h4>
+      <textarea id="tpl-${k}">${esc(s.wa_templates?.[k] ?? '')}</textarea>
+      <div class="preview" id="prev-${k}"></div>
+    </div>`).join('');
+  const p = s.parcel_defaults || {};
+  document.getElementById('pWeight').value = p.weight ?? '';
+  document.getElementById('pLength').value = p.length ?? '';
+  document.getElementById('pWidth').value = p.width ?? '';
+  document.getElementById('pHeight').value = p.height ?? '';
+  document.getElementById('pInsurance').checked = p.do_insurance !== false;
+  document.getElementById('pFree').checked = !!p.freeshipping;
+  const c = s.calculator || {};
+  const labels = { mini: 'Lot Mini', standard: 'Lot Standard', mega: 'Lot Méga', carton: 'Boîtes par carton' };
+  document.getElementById('calcBody').innerHTML = Object.entries(labels).map(([g, l]) => `
+    <tr><td>${esc(l)}</td>${['XL', 'L', 'M'].map(sz => `<td><input type="number" min="${g === 'carton' ? 1 : 0}" id="c-${g}-${sz}" value="${esc(c[g]?.[sz] ?? '')}" style="width:80px;padding:.3rem .45rem;border:1.5px solid var(--border);border-radius:.35rem;background:var(--cream);"></td>`).join('')}</tr>`).join('');
+  document.getElementById('cTest').value = c.exclude_test_name || '';
+  refreshPreviews();
+}
+
+function renderYalInfo() {
+  const c = CONFIG || {};
+  const webhook = `${location.origin}/api/yalidine/webhook`;
+  const q = c.quota || {};
+  const s = c.sync || {};
+  document.getElementById('yalInfo').innerHTML = `
+    <dt>Statut</dt><dd>${c.yalidine_configured ? '✅ Connecté' : '❌ Non configuré (YALIDINE_API_ID / YALIDINE_API_TOKEN)'}</dd>
+    <dt>Serveur API</dt><dd>${esc(c.yalidine_api_host || '—')}</dd>
+    <dt>Wilaya d'expédition</dt><dd>${esc(c.yalidine_from_wilaya || '—')} (id ${esc(c.yalidine_from_wilaya_id ?? '—')})</dd>
+    <dt>Synchro automatique</dt><dd>${c.auto_sync_minutes ? `toutes les ${esc(c.auto_sync_minutes)} min (variable YALIDINE_AUTO_SYNC_MINUTES)` : 'désactivée'}</dd>
+    <dt>Dernière synchro</dt><dd>${s.lastRun ? `${esc(fmtDateTime(s.lastRun))} (${esc(s.lastSource || '')})${s.lastResult ? ` — ${s.lastResult.checked} colis, ${s.lastResult.changes} changement(s)` : ''}${s.lastError ? ` — ❌ ${esc(s.lastError)}` : ''}` : 'jamais'}</dd>
+    <dt>Quota API restant</dt><dd>${q.updatedAt ? `${q.minute ?? '?'} / minute · ${q.hour ?? '?'} / heure · ${q.day ?? '?'} / jour` : '—'}</dd>
+    <dt>Webhook (optionnel)</dt><dd><code>${esc(webhook)}</code> <button class="btn-xs btn-xs-copy" type="button" id="copyWebhook">Copier</button><br>
+      <span class="form-hint">À déclarer dans ton espace Yalidine/Guepex (Développeur → Webhooks, évènement « parcel_status_updated ») pour recevoir les statuts en temps réel. ${c.webhook_secret_set ? 'Signature vérifiée ✅' : 'Ajoute YALIDINE_WEBHOOK_SECRET pour vérifier la signature.'}</span></dd>
+    <dt>Base de données</dt><dd>${!c.database ? '⚠️ Pas de Supabase (mode démo)' : (c.schema?.ordersColumnsOk && c.schema?.settingsTableOk ? '✅ À jour' : '⚠️ Exécute supabase-migration-yalidine.sql dans Supabase')}</dd>`;
+  document.getElementById('copyWebhook').onclick = (e) => copyText(webhook, e.currentTarget);
+}
+
+document.addEventListener('input', e => { if (e.target.closest('.tpl-card') || e.target.id === 'sShop' || e.target.id === 'sTrackUrl') refreshPreviews(); });
+document.getElementById('templates').addEventListener('click', e => {
+  const b = e.target.closest('[data-test]');
+  if (!b) return;
+  const draft = currentDraft();
+  if (!draft.admin_whatsapp) return showToast('⚠️ Renseigne ton numéro WhatsApp');
+  openWa(draft.admin_whatsapp, fillTemplate(draft.wa_templates[b.dataset.test], orderVars(SAMPLE_ORDER, { ...SETTINGS, ...draft })));
+});
+document.getElementById('placeholders').innerHTML = PLACEHOLDERS.map(p => `<code data-ph="${p}">{${p}}</code>`).join('');
+document.getElementById('placeholders').addEventListener('click', e => { const c = e.target.closest('[data-ph]'); if (c) copyText(`{${c.dataset.ph}}`); });
+
+document.getElementById('btnSave').addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const r = await api('/api/settings', { method: 'PUT', body: currentDraft() });
+    SETTINGS = r.settings;
+    try { localStorage.setItem('nidly_admin_settings', JSON.stringify(SETTINGS)); } catch { /* ignore */ }
+    showToast(r.persisted ? '💾 Réglages enregistrés' : '⚠️ Enregistrés temporairement — exécute la migration SQL pour les garder', 4500);
+    document.getElementById('persistInfo').textContent = r.persisted ? 'Réglages sauvegardés dans la base.' : '⚠️ Réglages non persistés (table app_settings manquante).';
+  } catch (err) { showToast('❌ ' + err.message); }
+  finally { btn.disabled = false; }
+});
+document.getElementById('btnReset').addEventListener('click', async () => {
+  if (!await confirmDialog({ title: 'Remettre les modèles par défaut ?', text: 'Les 6 modèles de messages WhatsApp seront remplacés (pense à enregistrer ensuite).', okLabel: 'Remettre' })) return;
+  TPL_META.forEach(([k]) => { document.getElementById('tpl-' + k).value = defaults.wa_templates?.[k] || ''; });
+  refreshPreviews();
+});
+document.getElementById('btnSync').addEventListener('click', async e => {
+  const b = e.currentTarget; b.disabled = true; const t = b.textContent; b.textContent = '⏳…';
+  try {
+    const r = await api('/api/yalidine/sync', { method: 'POST', body: { scope: 'active' } });
+    showToast(`🔄 ${r.checked} colis vérifiés · ${r.changes.length} changement(s)`, 4000);
+    await loadConfig(); renderYalInfo();
+  } catch (err) { showToast('❌ ' + err.message, 4500); }
+  finally { b.disabled = false; b.textContent = t; }
+});
+document.getElementById('btnCache').addEventListener('click', async () => {
+  try { await api('/api/yalidine/cache/clear', { method: 'POST' }); showToast('🧹 Cache vidé — les listes seront rechargées depuis Yalidine'); }
+  catch (err) { showToast('❌ ' + err.message); }
+});
+document.getElementById('btnRecheck').addEventListener('click', async () => {
+  try { CONFIG = await api('/api/config?recheck=1'); renderYalInfo(); renderConfigBanners('configBanner'); showToast('Base de données revérifiée'); }
+  catch (err) { showToast('❌ ' + err.message); }
+});
+
+(async function init() {
+  await loadConfig();
+  renderConfigBanners('configBanner');
+  renderYalInfo();
+  try {
+    const r = await api('/api/settings');
+    SETTINGS = r.settings;
+    defaults = r.defaults || DEFAULT_SETTINGS_CLIENT;
+    document.getElementById('persistInfo').textContent = r.persisted ? 'Réglages sauvegardés dans la base.' : '⚠️ Réglages non persistés (table app_settings manquante).';
+  } catch { SETTINGS = await loadSettings(); }
+  fill(SETTINGS);
+})();
+</script>
+</body>
+</html>

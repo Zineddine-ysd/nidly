@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Préparation — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.src-switch { display: flex; gap: .4rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.src-panel { display: none; }
+.src-panel.active { display: block; }
+.dropzone { border: 1.5px dashed var(--border); border-radius: var(--radius); background: var(--cream); padding: 1.8rem 1.2rem; text-align: center; cursor: pointer; transition: all .15s; }
+.dropzone:hover, .dropzone.drag { border-color: var(--terracotta); background: #fffaf3; }
+.dropzone .dz-icon { font-size: 1.6rem; color: var(--terracotta); }
+.dropzone .dz-sub { font-size: .8rem; color: var(--bark); margin-top: .2rem; }
+.dropzone .fname { font-family: monospace; font-size: .85rem; color: var(--terracotta2); margin-top: .5rem; }
+.carton-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9rem; }
+@media (max-width: 680px) { .carton-cards { grid-template-columns: 1fr; } }
+.ccard { border-radius: var(--radius); border: 1px solid var(--border); padding: 1.1rem 1.2rem; background: var(--white); }
+.ccard .size { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; padding: .15rem .55rem; border-radius: .25rem; color: #fff; display: inline-block; margin-bottom: .6rem; font-weight: 600; }
+.ccard.xl .size { background: #2f6f5e; } .ccard.l .size { background: #b8862f; } .ccard.m .size { background: #5a5fb0; }
+.ccard .units { font-size: .85rem; color: var(--bark); margin-bottom: .4rem; }
+.ccard .cartons { font-size: 2.2rem; font-weight: 600; font-family: 'Cormorant Garamond', serif; line-height: 1; }
+.ccard .cartons .u { font-size: 1rem; color: var(--bark); margin-left: .3rem; font-family: 'DM Sans', sans-serif; font-weight: 400; }
+.ccard .rem { font-size: .82rem; color: var(--terracotta2); margin-top: .4rem; }
+.ccard .rem.zero { color: var(--sage2); }
+.cfg-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.cfg-table td { padding: .35rem .4rem; }
+.cfg-table input { width: 70px; padding: .3rem .45rem; border: 1.5px solid var(--border); border-radius: .35rem; background: var(--cream); }
+.cfg-table .grp { font-weight: 600; color: var(--terracotta2); padding-top: .7rem; }
+.pick-list .pick { display: grid; grid-template-columns: 90px 1fr 1.2fr; gap: .8rem; padding: .45rem 0; border-bottom: 1px dashed var(--border); font-size: .84rem; }
+.pick-list .pick:last-child { border-bottom: none; }
+@media (max-width: 600px) { .pick-list .pick { grid-template-columns: 1fr; gap: .1rem; } }
+.excluded { font-size: .8rem; color: var(--bark); font-style: italic; margin-top: .6rem; }
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+
+<div class="container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Préparation entrepôt</h1>
+      <div class="page-sub">Compte les lots, les boîtes XL / L / M nécessaires et le nombre de cartons à sortir.</div>
+    </div>
+    <div class="head-actions no-print">
+      <button class="btn btn-ghost" type="button" onclick="window.print()">🖨 Imprimer</button>
+    </div>
+  </div>
+
+  <div class="panel no-print">
+    <div class="src-switch">
+      <button class="tab active" data-src="site">🛒 Commandes du site</button>
+      <button class="tab" data-src="file">📄 Fichier Yalidine (.xlsx)</button>
+    </div>
+
+    <div class="src-panel active" id="src-site">
+      <div class="form-row three">
+        <div class="form-group">
+          <label>Quelles commandes ?</label>
+          <select id="preset">
+            <option value="todo">À préparer (confirmées + colis pas encore ramassés)</option>
+            <option value="confirmed">Confirmées sans colis Yalidine</option>
+            <option value="yalprep">Colis créés « En préparation » chez Yalidine</option>
+            <option value="pending">En attente (pas encore confirmées)</option>
+            <option value="all">Toutes sauf annulées</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Commandes du</label><input type="date" id="from"></div>
+        <div class="form-group"><label>au</label><input type="date" id="to"></div>
+      </div>
+      <button class="btn btn-primary" id="btnCompute" type="button">Calculer</button>
+      <span class="form-hint" id="siteInfo" style="margin-left:.6rem;"></span>
+    </div>
+
+    <div class="src-panel" id="src-file">
+      <div class="dropzone" id="dropzone">
+        <div class="dz-icon">［ + ］</div>
+        <div>Glisse l'export Yalidine ici, ou clique pour choisir</div>
+        <div class="dz-sub">.xlsx — colonnes « désignation », « prix », « frais livraison », « prix à ramasser »</div>
+        <div class="fname" id="fname"></div>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+    </div>
+
+    <details style="margin-top:1rem;">
+      <summary style="cursor:pointer;font-size:.84rem;color:var(--bark);">⚙ Composition des lots / boîtes par carton</summary>
+      <table class="cfg-table" style="margin-top:.6rem;">
+        <tr><td class="grp" colspan="4">Unités par lot</td></tr>
+        <tr><td>Lot Mini</td><td>XL <input type="number" min="0" data-cfg="mini.XL"></td><td>L <input type="number" min="0" data-cfg="mini.L"></td><td>M <input type="number" min="0" data-cfg="mini.M"></td></tr>
+        <tr><td>Lot Standard</td><td>XL <input type="number" min="0" data-cfg="standard.XL"></td><td>L <input type="number" min="0" data-cfg="standard.L"></td><td>M <input type="number" min="0" data-cfg="standard.M"></td></tr>
+        <tr><td>Lot Méga</td><td>XL <input type="number" min="0" data-cfg="mega.XL"></td><td>L <input type="number" min="0" data-cfg="mega.L"></td><td>M <input type="number" min="0" data-cfg="mega.M"></td></tr>
+        <tr><td class="grp" colspan="4">Boîtes par carton</td></tr>
+        <tr><td>Par carton</td><td>XL <input type="number" min="1" data-cfg="carton.XL"></td><td>L <input type="number" min="1" data-cfg="carton.L"></td><td>M <input type="number" min="1" data-cfg="carton.M"></td></tr>
+      </table>
+      <button class="btn btn-ghost btn-sm" id="btnSaveCfg" type="button" style="margin-top:.6rem;">💾 Enregistrer comme réglages par défaut</button>
+    </details>
+  </div>
+
+  <div id="results" style="display:none;">
+    <div class="kpi-grid" id="stats" style="grid-template-columns:repeat(4,1fr);"></div>
+
+    <div class="panel">
+      <h2>Cartons à sortir</h2>
+      <p class="panel-sub">Les restes sont à prendre dans le dernier carton ouvert — pas besoin d'ouvrir un carton neuf pour quelques boîtes.</p>
+      <div class="carton-cards" id="cartons"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Boîtes nécessaires</h2>
+      <div class="table-wrap"><table class="data" id="unitsTable"></table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Répartition par type de lot</h2>
+      <div class="table-wrap"><table class="data" id="lotTable"></table></div>
+      <div class="excluded" id="excluded"></div>
+    </div>
+
+    <div class="panel" id="pickPanel">
+      <h2>Liste de préparation</h2>
+      <p class="panel-sub" id="pickSub"></p>
+      <div class="pick-list" id="pickList"></div>
+    </div>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script>
+renderNav('preparation.html');
+
+let cfg = null;
+
+// ── Configuration ────────────────────────────────────────────────────────────
+function readCfg() {
+  const c = JSON.parse(JSON.stringify(cfg));
+  document.querySelectorAll('[data-cfg]').forEach(inp => {
+    const [g, k] = inp.dataset.cfg.split('.');
+    const v = parseFloat(inp.value);
+    c[g][k] = Number.isFinite(v) && v >= 0 ? v : c[g][k];
+    if (g === 'carton') c[g][k] = Math.max(1, c[g][k]);
+  });
+  return c;
+}
+function fillCfg() {
+  document.querySelectorAll('[data-cfg]').forEach(inp => {
+    const [g, k] = inp.dataset.cfg.split('.');
+    inp.value = cfg[g]?.[k] ?? '';
+  });
+}
+
+// ── Classification des lots (même logique que le calculateur d'origine) ────
+const LOT_KEYS = { 'Lot Mini': 'mini', 'Lot Standard': 'standard', 'Lot Méga': 'mega' };
+function classify(text) {
+  const d = String(text || '').toLowerCase();
+  const hasMega = d.includes('méga') || d.includes('mega');
+  const hasStd = d.includes('standard') && !d.includes('rangement');
+  const hasMini = d.includes('mini');
+  const hasPerso = d.includes('perso');
+  const hasRangement = d.includes('rangement');
+  const count = [hasMega, hasStd, hasMini, hasPerso].filter(Boolean).length;
+  if (count > 1) return 'Mixte';
+  if (hasMega) return 'Lot Méga';
+  if (hasStd) return 'Lot Standard';
+  if (hasMini) return 'Lot Mini';
+  if (hasPerso || hasRangement) return 'Lot Perso / spécial';
+  return 'Autre';
+}
+function extractQty(text) {
+  const m = String(text || '').match(/[x×]\s*(\d+)/i);
+  return m ? parseInt(m[1], 10) : 1;
+}
+// "Lot Mini x2, Lot Standard x1" → [{name:'Lot Mini', qty:2}, …]
+function splitDesignation(text) {
+  return String(text || '').split(/[,;+\n]/).map(s => s.trim()).filter(Boolean).map(part => ({ name: part, qty: extractQty(part) }));
+}
+
+// ── Calcul ────────────────────────────────────────────────────────────────────
+// rows : [{ label, name, items:[{name, qty, price?}], ca, frais, par, excluded? }]
+function compute(rows, c) {
+  const types = {};
+  const units = { XL: 0, L: 0, M: 0 };
+  const add = (type) => (types[type] = types[type] || { lots: 0, orders: 0, ca: 0, hasUnits: true });
+  let totals = { orders: 0, ca: 0, frais: 0, par: 0 };
+  for (const r of rows) {
+    totals.orders++; totals.ca += r.ca; totals.frais += r.frais; totals.par += r.par;
+    const seen = new Set();
+    let rowTypes = new Set();
+    for (const it of r.items) {
+      const type = classify(it.name);
+      rowTypes.add(type);
+      const t = add(type);
+      t.lots += it.qty;
+      if (it.price !== undefined) t.ca += it.price * it.qty;
+      if (!seen.has(type)) { t.orders++; seen.add(type); }
+      const key = LOT_KEYS[type];
+      if (key) { units.XL += c[key].XL * it.qty; units.L += c[key].L * it.qty; units.M += c[key].M * it.qty; }
+    }
+    if (r.itemsHavePrice === false) {
+      // export Yalidine : pas de prix par article → CA attribué au type de la ligne
+      const label = rowTypes.size === 1 ? [...rowTypes][0] : 'Mixte';
+      add(label).ca += r.ca;
+      if (label === 'Mixte') { types.Mixte.hasUnits = false; types.Mixte.orders++; }
+    }
+  }
+  return { types, units, totals };
+}
+
+function render(rows, excludedCount, sourceLabel) {
+  const c = readCfg();
+  const { types, units, totals } = compute(rows, c);
+  document.getElementById('results').style.display = '';
+  document.getElementById('stats').innerHTML = [
+    ['Commandes', totals.orders], ['CA articles', fmtDA(totals.ca)], ['Frais livraison', fmtDA(totals.frais)], ['À ramasser', fmtDA(totals.par)]
+  ].map(([l, v]) => `<div class="kpi"><div class="kpi-label">${esc(l)}</div><div class="kpi-value" style="font-size:1.5rem;">${esc(v)}</div></div>`).join('');
+
+  const sizes = [['XL', 'xl'], ['L', 'l'], ['M', 'm']];
+  document.getElementById('cartons').innerHTML = sizes.map(([k, cls]) => {
+    const u = units[k], per = c.carton[k];
+    const full = Math.floor(u / per), rem = u % per, take = rem ? full + 1 : full;
+    return `<div class="ccard ${cls}">
+      <span class="size">${k}</span>
+      <div class="units">${fmtNum(u)} boîtes nécessaires · ${per} par carton</div>
+      <div class="cartons">${take}<span class="u">carton${take > 1 ? 's' : ''}</span></div>
+      <div class="rem ${rem ? '' : 'zero'}">${rem ? `${full} plein${full > 1 ? 's' : ''} + reste ${rem} boîte(s)` : 'Compte exact, aucun reste'}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('unitsTable').innerHTML = `
+    <thead><tr><th>Taille</th><th class="num">Boîtes</th><th class="num">Cartons pleins</th><th class="num">Reste</th></tr></thead>
+    <tbody>${sizes.map(([k]) => `<tr><td>${k}</td><td class="num">${fmtNum(units[k])}</td><td class="num">${Math.floor(units[k] / c.carton[k])}</td><td class="num">${units[k] % c.carton[k]}</td></tr>`).join('')}</tbody>`;
+
+  const order = ['Lot Mini', 'Lot Standard', 'Lot Méga', 'Lot Perso / spécial', 'Mixte', 'Autre'];
+  const keys = Object.keys(types).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  let tl = 0, tca = 0;
+  document.getElementById('lotTable').innerHTML = `
+    <thead><tr><th>Type</th><th class="num">Lots</th><th class="num">Commandes</th><th class="num">CA articles</th><th>Boîtes XL / L / M</th></tr></thead>
+    <tbody>${keys.map(k => {
+      const t = types[k]; const key = LOT_KEYS[k];
+      if (t.hasUnits) tl += t.lots; tca += t.ca;
+      return `<tr><td>${esc(k)}</td><td class="num">${t.hasUnits ? fmtNum(t.lots) : '—'}</td><td class="num">${t.orders}</td><td class="num">${esc(fmtDA(t.ca))}</td>
+        <td>${key ? `${c[key].XL * t.lots} / ${c[key].L * t.lots} / ${c[key].M * t.lots}` : '<span style="opacity:.6;">non compté</span>'}</td></tr>`;
+    }).join('')}
+    <tr class="total"><td>Total</td><td class="num">${fmtNum(tl)}</td><td class="num">${totals.orders}</td><td class="num">${esc(fmtDA(tca))}</td><td></td></tr></tbody>`;
+  document.getElementById('excluded').textContent = [
+    excludedCount ? `${excludedCount} commande(s) test exclue(s) automatiquement.` : '',
+    types['Autre'] || types['Lot Perso / spécial'] ? 'Les lots « Perso / spécial » et « Autre » ne sont pas comptés dans les boîtes (composition variable).' : ''
+  ].filter(Boolean).join(' ');
+
+  const pick = rows.filter(r => r.label);
+  document.getElementById('pickPanel').style.display = pick.length ? '' : 'none';
+  document.getElementById('pickSub').textContent = `${pick.length} commande(s) — ${sourceLabel}`;
+  document.getElementById('pickList').innerHTML = pick.map(r => `
+    <div class="pick"><span><b>${esc(r.label)}</b></span><span>${esc(r.name)}<br><small style="color:var(--bark);">${esc(r.place || '')}</small></span>
+      <span>${r.items.map(i => `${esc(i.name.replace(/\s*[x×]\s*\d+\s*$/i, ''))} <b>×${i.qty}</b>`).join('<br>')}</span></div>`).join('');
+}
+
+function isTest(name, amount) {
+  const t = normTxt(cfg.exclude_test_name || '');
+  return t && normTxt(name) === t && !(Number(amount) > 0);
+}
+
+// ── Source 1 : commandes du site ─────────────────────────────────────────────
+async function computeFromSite() {
+  const btn = document.getElementById('btnCompute');
+  btn.disabled = true; btn.textContent = '⏳ Calcul…';
+  try {
+    const orders = await api('/api/orders?limit=3000');
+    const preset = document.getElementById('preset').value;
+    const from = document.getElementById('from').value, to = document.getElementById('to').value;
+    const fromD = from ? new Date(from + 'T00:00:00') : null, toD = to ? new Date(to + 'T23:59:59') : null;
+    const yprep = o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'preparation';
+    const filters = {
+      todo: o => (o.status === 'confirmed' && !o.yalidine_tracking) || (o.status === 'shipped' && yprep(o)),
+      confirmed: o => o.status === 'confirmed' && !o.yalidine_tracking,
+      yalprep: o => yprep(o),
+      pending: o => o.status === 'pending',
+      all: o => o.status !== 'cancelled'
+    };
+    let excluded = 0;
+    const rows = orders.filter(o => {
+      const d = new Date(o.createdAt);
+      if (fromD && d < fromD) return false;
+      if (toD && d > toD) return false;
+      return filters[preset](o);
+    }).filter(o => {
+      if (isTest(o.customer?.name, o.total_amount)) { excluded++; return false; }
+      return true;
+    }).map(o => {
+      const items = (o.items || []).map(i => ({ name: i.name, qty: Number(i.qty) || 1, price: Number(i.price) || 0 }));
+      const ca = items.reduce((s, i) => s + i.price * i.qty, 0);
+      return {
+        label: `#${shortId(o.id)}`, name: `${o.customer?.name || '—'} · ${o.customer?.phone || ''}`,
+        place: [o.wilaya_name, o.commune_name, o.shipping_type === 'maison' ? 'domicile' : (o.stopdesk_name || 'stop desk')].filter(Boolean).join(' · '),
+        items, ca, frais: Number(o.shipping_price) || 0, par: Number(o.total_amount) || ca + (Number(o.shipping_price) || 0)
+      };
+    });
+    document.getElementById('siteInfo').textContent = `${rows.length} commande(s) prise(s) en compte`;
+    render(rows, excluded, document.getElementById('preset').selectedOptions[0].textContent);
+  } catch (err) { showToast('❌ ' + err.message); }
+  finally { btn.disabled = false; btn.textContent = 'Calculer'; }
+}
+
+// ── Source 2 : fichier export Yalidine ───────────────────────────────────────
+function loadSheetJs() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Impossible de charger le lecteur Excel (connexion internet ?)'));
+    document.head.appendChild(s);
+  });
+}
+function pick(row, ...names) {
+  const wanted = names.map(normTxt);
+  for (const k of Object.keys(row)) if (wanted.includes(normTxt(k))) return row[k];
+  return '';
+}
+async function handleFile(file) {
+  document.getElementById('fname').textContent = file.name;
+  try {
+    await loadSheetJs();
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const wb = XLSX.read(buf, { type: 'array' });
+    const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+    let excluded = 0;
+    const rows = [];
+    for (const r of data) {
+      const prenom = pick(r, 'prénom', 'prenom'), nom = pick(r, 'nom');
+      const prix = Number(pick(r, 'prix')) || 0;
+      if (isTest(`${prenom} ${nom}`, prix)) { excluded++; continue; }
+      const designation = pick(r, 'désignation', 'designation', 'produits', 'product_list');
+      rows.push({
+        label: String(pick(r, 'tracking', 'suivi') || ''), name: `${prenom} ${nom}`.trim(),
+        place: [pick(r, 'wilaya'), pick(r, 'commune')].filter(Boolean).join(' · '),
+        items: splitDesignation(designation), itemsHavePrice: false,
+        ca: prix, frais: Number(pick(r, 'frais livraison', 'frais de livraison')) || 0, par: Number(pick(r, 'prix à ramasser', 'prix a ramasser', 'montant')) || 0
+      });
+    }
+    render(rows, excluded, `fichier ${file.name}`);
+  } catch (err) { showToast('❌ ' + err.message, 5000); }
+}
+
+// ── Événements ────────────────────────────────────────────────────────────────
+document.querySelectorAll('[data-src]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.src-panel').forEach(p => p.classList.toggle('active', p.id === 'src-' + b.dataset.src));
+}));
+document.getElementById('btnCompute').addEventListener('click', computeFromSite);
+const dz = document.getElementById('dropzone'), fi = document.getElementById('fileInput');
+dz.addEventListener('click', () => fi.click());
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fi.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+document.getElementById('btnSaveCfg').addEventListener('click', async () => {
+  try {
+    const c = readCfg();
+    const r = await api('/api/settings', { method: 'PUT', body: { calculator: c } });
+    cfg = r.settings.calculator;
+    showToast(r.persisted ? '💾 Réglages enregistrés' : '⚠️ Enregistré temporairement (exécute la migration SQL pour sauvegarder)', 4000);
+  } catch (err) { showToast('❌ ' + err.message); }
+});
+
+(async function init() {
+  const s = await loadSettings();
+  cfg = JSON.parse(JSON.stringify(s.calculator || DEFAULT_SETTINGS_CLIENT.calculator));
+  fillCfg();
+  computeFromSite();
+})();
+</script>
+</body>
+</html>

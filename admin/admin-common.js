@@ -1,0 +1,549 @@
+/* ── Admin Nidly — fonctions partagées (nav, API, WhatsApp, Yalidine) ───────── */
+
+// Même origine que la page (servie par server.js), sauf si l'admin est ouvert
+// depuis un serveur de dev statique (Live Server…) : on vise alors l'API locale.
+const API_URL = ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && ['5500', '5501', '5173', '8080'].includes(location.port))
+  ? 'http://localhost:3000' : '';
+const token = localStorage.getItem('nidly_admin_token');
+if (!token) location.href = 'login.html';
+
+let CONFIG = null;   // /api/config
+let SETTINGS = null; // /api/settings
+
+// ── API ───────────────────────────────────────────────────────────────────────
+class ApiError extends Error {
+  constructor(message, status, data) { super(message); this.status = status; this.data = data; }
+}
+async function api(path, { method = 'GET', body, raw = false } = {}) {
+  const opts = { method, headers: { Authorization: `Bearer ${token}` } };
+  if (body !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  let res;
+  try { res = await fetch(API_URL + path, opts); }
+  catch { throw new ApiError('Erreur réseau — serveur injoignable', 0); }
+  if (res.status === 401) { logout(); throw new ApiError('Session expirée', 401); }
+  if (raw) return res;
+  let data = null;
+  try { data = await res.json(); } catch { /* pas de JSON */ }
+  if (!res.ok) throw new ApiError(data?.message || `Erreur ${res.status}`, res.status, data);
+  return data;
+}
+
+function logout() {
+  localStorage.removeItem('nidly_admin_token');
+  location.href = 'login.html';
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+const NAV_LINKS = [
+  ['orders.html', 'Commandes'],
+  ['deliveries.html', 'Livraisons'],
+  ['preparation.html', 'Préparation'],
+  ['products.html', 'Produits'],
+  ['stats.html', 'Statistiques'],
+  ['settings.html', 'Réglages'],
+  ['admins.html', 'Admins']
+];
+function renderNav(active) {
+  const nav = document.getElementById('adminNav');
+  if (!nav) return;
+  nav.innerHTML = `
+    <div class="nav-brand">Nidly <span>Admin</span></div>
+    <div class="nav-links-admin">
+      ${NAV_LINKS.map(([href, label]) => `<a href="${href}" class="nav-link${href === active ? ' active' : ''}">${label}</a>`).join('')}
+    </div>
+    <div class="nav-right">
+      <a href="../index.html" target="_blank" rel="noopener">Voir la boutique ↗</a>
+      <button class="nav-logout" type="button" onclick="logout()">Déconnexion</button>
+    </div>`;
+}
+
+// ── Utilitaires d'affichage ─────────────────────────────────────────────────
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function hl(text, term) {
+  const e = esc(text);
+  if (!term) return e;
+  const t = esc(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return t ? e.replace(new RegExp(`(${t})`, 'gi'), '<mark>$1</mark>') : e;
+}
+function fmtNum(n) { return Math.round(Number(n) || 0).toLocaleString('fr-FR'); }
+function fmtDA(n) { return `${fmtNum(n)} DA`; }
+function parseAnyDate(v) {
+  if (!v) return null;
+  const s = String(v).trim();
+  // format Yalidine "2025-01-05 10:22:33" = heure d'Algérie
+  const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(s) ? new Date(s.replace(' ', 'T') + '+01:00') : new Date(s);
+  return isNaN(d) ? null : d;
+}
+function fmtDate(v) {
+  const d = parseAnyDate(v);
+  return d ? d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+}
+function fmtDateTime(v) {
+  const d = parseAnyDate(v);
+  return d ? d.toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+}
+function timeAgo(v) {
+  const d = parseAnyDate(v);
+  if (!d) return '—';
+  const s = Math.round((Date.now() - d.getTime()) / 1000);
+  if (s < 60) return "à l'instant";
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  return `il y a ${Math.round(s / 86400)} j`;
+}
+function shortId(id) { return String(id || '').slice(0, 8).toUpperCase(); }
+function normTxt(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+const frCollator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+function sortByName(list, key = 'name') {
+  return [...(list || [])].sort((a, b) => frCollator.compare(String(a?.[key] || ''), String(b?.[key] || '')));
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function showToast(msg, duration = 2800) {
+  let t = document.getElementById('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ── Copier ────────────────────────────────────────────────────────────────────
+function copyText(text, btn) {
+  const done = () => {
+    if (btn) {
+      const orig = btn.innerHTML;
+      btn.textContent = '✓ Copié';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('copied'); }, 1600);
+    }
+    showToast('Copié !');
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(String(text)).then(done).catch(() => fallbackCopy(text) && done());
+  } else if (fallbackCopy(text)) done();
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = String(text);
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+  ta.remove();
+  return ok;
+}
+
+// ── Overlays / dialogues ──────────────────────────────────────────────────────
+function openOverlay(id) { document.getElementById(id)?.classList.add('active'); }
+function closeOverlay(id) { document.getElementById(id)?.classList.remove('active'); }
+document.addEventListener('click', e => {
+  if (e.target.classList?.contains('overlay') && !e.target.dataset.locked) e.target.classList.remove('active');
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeWaMenu();
+  const open = [...document.querySelectorAll('.overlay.active')].pop();
+  if (open && !open.dataset.locked) open.classList.remove('active');
+});
+
+function confirmDialog({ title = 'Confirmer ?', text = '', okLabel = 'Confirmer', danger = false } = {}) {
+  return new Promise(resolve => {
+    let ov = document.getElementById('confirmDlg');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'confirmDlg';
+      ov.className = 'overlay';
+      ov.innerHTML = `<div class="dialog"><h3></h3><p class="desc"></p>
+        <div class="dialog-btns"><button class="btn btn-ghost" data-r="0">Annuler</button><button class="btn" data-r="1"></button></div></div>`;
+      document.body.appendChild(ov);
+    }
+    ov.querySelector('h3').textContent = title;
+    ov.querySelector('.desc').textContent = text;
+    const ok = ov.querySelector('[data-r="1"]');
+    ok.textContent = okLabel;
+    ok.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+    const finish = (v) => { ov.classList.remove('active'); ov.onclick = null; resolve(v); };
+    ov.onclick = (e) => {
+      if (e.target === ov) return finish(false);
+      const b = e.target.closest('[data-r]');
+      if (b) finish(b.dataset.r === '1');
+    };
+    ov.classList.add('active');
+    ok.focus();
+  });
+}
+
+// ── Statuts ───────────────────────────────────────────────────────────────────
+const STATUS_META = {
+  pending:   { label: 'En attente', color: '#FFB74D' },
+  confirmed: { label: 'Confirmée',  color: '#81C784' },
+  shipped:   { label: 'Expédiée',   color: '#64B5F6' },
+  delivered: { label: 'Livrée',     color: '#7CB342' },
+  returned:  { label: 'Retournée',  color: '#EC407A' },
+  cancelled: { label: 'Annulée',    color: '#BDBDBD' }
+};
+function statusLabel(s) { return STATUS_META[s]?.label || s || '—'; }
+function statusBadge(s) { return `<span class="badge badge-${esc(s || 'pending')}">${esc(statusLabel(s))}</span>`; }
+
+const YAL_GROUPS = {
+  preparation: { label: 'En préparation', icon: '🗂', color: '#4527A0' },
+  transit:     { label: 'En transit',     icon: '🚛', color: '#0D47A1' },
+  delivery:    { label: 'En livraison',   icon: '🛵', color: '#E65100' },
+  problem:     { label: 'À surveiller',   icon: '⚠️', color: '#C62828' },
+  delivered:   { label: 'Livrés',         icon: '✅', color: '#1B5E20' },
+  returned:    { label: 'Retours',        icon: '↩️', color: '#AD1457' },
+  unknown:     { label: 'Inconnu',        icon: '•',  color: '#546E7A' }
+};
+function yalGroup(status) {
+  const s = normTxt(status);
+  if (!s) return 'unknown';
+  if (s === 'livre') return 'delivered';
+  if (s.startsWith('retour') || s.includes('echec livraison') || s.includes('echange echoue')) return 'returned';
+  if (['en preparation', 'pas encore expedie', 'pas encore ramasse', 'pret a expedier', 'a verifier'].includes(s)) return 'preparation';
+  if (['sorti en livraison', 'pret pour livreur', 'en attente du client'].includes(s)) return 'delivery';
+  if (['tentative echouee', 'en alerte', 'bloque', 'en attente'].includes(s)) return 'problem';
+  return 'transit';
+}
+function yalPill(status) {
+  const g = yalGroup(status);
+  return `<span class="yal-pill yal-${g}" title="${esc(YAL_GROUPS[g].label)}">${esc(status || 'Statut inconnu')}</span>`;
+}
+const PAYMENT_LABELS = {
+  'not-ready': 'Pas encore encaissé', 'not_ready': 'Pas encore encaissé',
+  'ready': 'Encaissé — prêt à être versé', 'receivable': 'À recevoir',
+  'payed': 'Versé ✅', 'paid': 'Versé ✅'
+};
+function paymentLabel(p) { return p ? (PAYMENT_LABELS[p] || p) : '—'; }
+
+// ── Config serveur / bannières ───────────────────────────────────────────────
+async function loadConfig() {
+  try { CONFIG = await api('/api/config'); }
+  catch { CONFIG = null; }
+  return CONFIG;
+}
+function renderConfigBanners(containerId) {
+  const el = document.getElementById(containerId);
+  if (!el || !CONFIG) return;
+  const parts = [];
+  if (!CONFIG.yalidine_configured) {
+    parts.push(`<div class="banner banner-warn">⚠️ Yalidine n'est pas configuré sur le serveur (variables <code>YALIDINE_API_ID</code> / <code>YALIDINE_API_TOKEN</code>). L'envoi et le suivi des colis sont désactivés.</div>`);
+  }
+  if (CONFIG.database && CONFIG.schema && (CONFIG.schema.ordersColumnsOk === false || CONFIG.schema.settingsTableOk === false)) {
+    parts.push(`<div class="banner banner-warn">🛠 Il manque la mise à jour de la base : ouvre Supabase → <b>SQL Editor</b> et exécute le fichier <code>supabase-migration-yalidine.sql</code> (une seule fois). Sans ça, l'historique des colis, le statut « Retournée » et les réglages ne sont pas sauvegardés.</div>`);
+  }
+  el.innerHTML = parts.join('');
+}
+
+// ── Réglages ──────────────────────────────────────────────────────────────────
+const DEFAULT_SETTINGS_CLIENT = {
+  shop_name: 'Nidly', admin_whatsapp: '213551901977', tracking_url: '',
+  wa_templates: {
+    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏",
+    shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
+    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
+    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {total} DA.",
+    no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
+    custom: 'Bonjour {prenom}, '
+  },
+  parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
+  calculator: {
+    mini: { XL: 1, L: 2, M: 3 }, standard: { XL: 2, L: 4, M: 5 }, mega: { XL: 4, L: 8, M: 10 },
+    carton: { XL: 21, L: 36, M: 48 }, exclude_test_name: 'zineddine yessad'
+  }
+};
+async function loadSettings(force = false) {
+  if (SETTINGS && !force) return SETTINGS;
+  try {
+    const r = await api('/api/settings');
+    SETTINGS = r.settings;
+    try { localStorage.setItem('nidly_admin_settings', JSON.stringify(SETTINGS)); } catch { /* ignore */ }
+  } catch {
+    try { SETTINGS = JSON.parse(localStorage.getItem('nidly_admin_settings') || 'null'); } catch { SETTINGS = null; }
+    SETTINGS = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  }
+  return SETTINGS;
+}
+
+// ── Données Yalidine de référence (triées A→Z, mises en cache) ─────────────
+const REF = { wilayas: null, communes: {}, centers: {}, fees: {} };
+async function refFetch(path) {
+  const res = await fetch(API_URL + path);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.message || `Erreur ${res.status}`);
+  return data;
+}
+async function getWilayasRef() {
+  if (!REF.wilayas) {
+    const d = await refFetch('/api/yalidine/wilayas');
+    REF.wilayas = sortByName((d?.data || []).filter(w => w.is_deliverable));
+  }
+  return REF.wilayas;
+}
+async function getCommunesRef(wilayaId) {
+  if (!REF.communes[wilayaId]) {
+    const d = await refFetch(`/api/yalidine/communes/${wilayaId}`);
+    REF.communes[wilayaId] = sortByName((d?.data || []).filter(c => c.is_deliverable));
+  }
+  return REF.communes[wilayaId];
+}
+async function getCentersRef(wilayaId) {
+  if (!REF.centers[wilayaId]) {
+    const d = await refFetch(`/api/yalidine/centers?wilaya_id=${wilayaId}`);
+    REF.centers[wilayaId] = sortByName(d?.data || []);
+  }
+  return REF.centers[wilayaId];
+}
+async function getFeesRef(wilayaId) {
+  if (!REF.fees[wilayaId]) {
+    const d = await refFetch(`/api/yalidine/fees?to_wilaya_id=${wilayaId}`);
+    REF.fees[wilayaId] = d?.per_commune || {};
+  }
+  return REF.fees[wilayaId];
+}
+function feeFor(fees, communeId, type) {
+  const e = fees?.[String(communeId)];
+  if (!e) return null;
+  return type === 'maison'
+    ? (e.express_home || e.economic_home || null)
+    : (e.express_desk || e.economic_desk || null);
+}
+
+// ── WhatsApp ──────────────────────────────────────────────────────────────────
+const WA_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35M12.05 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89 0-3.18-1.24-6.17-3.48-8.41"/></svg>';
+
+function toWaNumber(phone) {
+  let d = String(phone || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0') && d.length === 10) d = '213' + d.slice(1);
+  else if (d.length === 9 && /^[5-7]/.test(d)) d = '213' + d;
+  return d.length >= 11 ? d : '';
+}
+function waUrl(phone, text) {
+  const n = toWaNumber(phone);
+  if (!n) return null;
+  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+function openWa(phone, text) {
+  const url = waUrl(phone, text);
+  if (!url) { showToast('⚠️ Numéro WhatsApp invalide'); return false; }
+  window.open(url, '_blank', 'noopener');
+  return true;
+}
+function orderVars(o, s = SETTINGS || DEFAULT_SETTINGS_CLIENT) {
+  const c = o.customer || {};
+  const name = String(c.name || '').trim();
+  const isDesk = o.shipping_type !== 'maison';
+  const bureau = o.stopdesk_name || o.yalidine_info?.stopdesk_name || '';
+  const tracking = o.yalidine_tracking || '';
+  const items = (o.items || []).map(i => `- ${i.name} x${i.qty}`).join('\n');
+  const subtotal = (o.items || []).reduce((t, i) => t + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const trackLink = tracking && s.tracking_url ? s.tracking_url.replace(/\{tracking\}/g, tracking) : '';
+  return {
+    prenom: name.split(/\s+/)[0] || '', nom: name, client: name,
+    boutique: s.shop_name || 'Nidly',
+    articles: items,
+    total: fmtNum(o.total_amount ?? subtotal + (o.shipping_price || 0)),
+    sous_total: fmtNum(subtotal),
+    frais: fmtNum(o.shipping_price || 0),
+    livraison: isDesk ? 'stop desk' : 'livraison à domicile',
+    bureau, bureau_txt: isDesk && bureau ? ` — bureau ${bureau}` : '',
+    wilaya: o.wilaya_name || '', commune: o.commune_name || '',
+    adresse: c.address || '',
+    tracking, lien_suivi: trackLink ? `Suivi : ${trackLink}` : '',
+    commande: shortId(o.id), statut: o.yalidine_status || statusLabel(o.status)
+  };
+}
+function fillTemplate(tpl, vars) {
+  return String(tpl || '')
+    .replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m))
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function orderRecap(o) {
+  const c = o.customer || {};
+  const isDesk = o.shipping_type !== 'maison';
+  const lines = [
+    `🧾 Commande #${shortId(o.id)} — ${fmtDateTime(o.createdAt)}`,
+    `👤 ${c.name || '—'} — ${c.phone || '—'}`,
+    `📍 ${o.wilaya_name || '—'} / ${o.commune_name || '—'} — ${isDesk ? 'Stop desk' + (o.stopdesk_name ? ' : ' + o.stopdesk_name : '') : 'À domicile'}`,
+    !isDesk && c.address ? `🏠 ${c.address}` : null,
+    '🛍 Articles :',
+    ...(o.items || []).map(i => `- ${i.name} x${i.qty} = ${fmtDA((i.price || 0) * (i.qty || 0))}`),
+    `💰 Total : ${fmtDA(o.total_amount)} (dont livraison ${fmtDA(o.shipping_price)})`,
+    o.yalidine_tracking ? `📦 ${o.yalidine_tracking} — ${o.yalidine_status || ''}` : null,
+    o.notes ? `📝 ${o.notes}` : null,
+    `Statut : ${statusLabel(o.status)}`
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+let waMenuOrder = null;
+function closeWaMenu() { document.getElementById('waMenu')?.classList.remove('open'); waMenuOrder = null; }
+document.addEventListener('click', e => {
+  const m = document.getElementById('waMenu');
+  if (m && m.classList.contains('open') && !m.contains(e.target) && !e.target.closest('[data-action="wa-menu"]')) closeWaMenu();
+});
+window.addEventListener('resize', closeWaMenu);
+
+function openWaMenu(anchor, order) {
+  let menu = document.getElementById('waMenu');
+  if (!menu) {
+    menu = document.createElement('div');
+    menu.id = 'waMenu';
+    menu.className = 'wa-menu';
+    document.body.appendChild(menu);
+    menu.addEventListener('click', e => {
+      const b = e.target.closest('button[data-wa]');
+      if (!b || !waMenuOrder) return;
+      handleWaChoice(b.dataset.wa, waMenuOrder);
+      closeWaMenu();
+    });
+  }
+  if (menu.classList.contains('open') && waMenuOrder?.id === order.id) { closeWaMenu(); return; }
+  waMenuOrder = order;
+  const has = !!order.yalidine_tracking;
+  const isDesk = order.shipping_type !== 'maison';
+  const phone = order.customer?.phone || '';
+  menu.innerHTML = `
+    <div class="wa-head">WhatsApp · ${esc(order.customer?.name || '')} · ${esc(phone)}</div>
+    <button data-wa="open">💬 Ouvrir la discussion</button>
+    <button data-wa="confirm">✅ Demander la confirmation</button>
+    ${has ? '<button data-wa="shipped">📦 Colis expédié + n° de suivi</button>' : ''}
+    ${has ? '<button data-wa="delivery">🛵 En cours de livraison</button>' : ''}
+    ${has && isDesk ? '<button data-wa="stopdesk">📍 Arrivé au bureau Yalidine</button>' : ''}
+    <button data-wa="no_answer">📞 Client injoignable</button>
+    <button data-wa="custom">✍️ Message libre</button>
+    <hr>
+    <button data-wa="recap_me">📨 Envoyer le récap sur MON WhatsApp</button>
+    <button data-wa="recap_copy">📋 Copier le récap</button>`;
+  menu.classList.add('open');
+  const r = anchor.getBoundingClientRect();
+  const w = menu.offsetWidth || 260;
+  const h = menu.offsetHeight || 300;
+  let top = r.bottom + window.scrollY + 6;
+  if (r.bottom + h + 10 > window.innerHeight) top = r.top + window.scrollY - h - 6;
+  menu.style.top = `${Math.max(window.scrollY + 8, top)}px`;
+  menu.style.left = `${Math.max(8, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - w - 10))}px`;
+}
+
+function handleWaChoice(choice, order) {
+  const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  const phone = order.customer?.phone;
+  if (choice === 'open') return openWa(phone, '');
+  if (choice === 'recap_copy') return copyText(orderRecap(order));
+  if (choice === 'recap_me') {
+    if (!s.admin_whatsapp) { showToast('⚠️ Ajoute ton numéro WhatsApp dans Réglages'); return; }
+    return openWa(s.admin_whatsapp, orderRecap(order));
+  }
+  const tpl = s.wa_templates?.[choice] ?? DEFAULT_SETTINGS_CLIENT.wa_templates[choice];
+  openWa(phone, fillTemplate(tpl, orderVars(order, s)));
+}
+
+// ── Bordereaux (PDF) ──────────────────────────────────────────────────────────
+// Passe par le proxy backend pour forcer un vrai téléchargement (le PDF est chez Yalidine).
+async function downloadLabel(labelUrl, filename = 'bordereau.pdf') {
+  if (!labelUrl) return;
+  try {
+    const res = await api(`/api/yalidine/label-proxy?url=${encodeURIComponent(labelUrl)}&filename=${encodeURIComponent(filename)}`, { raw: true });
+    if (!res.ok) throw new Error('proxy');
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
+  } catch {
+    window.open(labelUrl, '_blank', 'noopener');
+  }
+}
+
+// ── Fiche colis Yalidine (détails + historique) ──────────────────────────────
+const PARCEL_FIELDS = [
+  ['last_status', 'Dernier statut'], ['date_last_status', 'Date du statut', 'date'],
+  ['current_center_name', 'Centre actuel'], ['current_wilaya_name', 'Wilaya actuelle'], ['current_commune_name', 'Commune actuelle'],
+  ['to_wilaya_name', 'Destination (wilaya)'], ['to_commune_name', 'Destination (commune)'],
+  ['is_stopdesk', 'Stop desk', 'bool'], ['stopdesk_name', 'Bureau'],
+  ['firstname', 'Prénom'], ['familyname', 'Nom'], ['contact_phone', 'Téléphone'], ['address', 'Adresse'],
+  ['product_list', 'Produits'], ['price', 'Prix articles', 'da'], ['delivery_fee', 'Frais de livraison', 'da'],
+  ['freeshipping', 'Livraison gratuite', 'bool'], ['declared_value', 'Valeur déclarée', 'da'], ['do_insurance', 'Assurance', 'bool'],
+  ['payment_status', 'Paiement', 'pay'], ['weight', 'Poids (kg)'],
+  ['date_creation', 'Créé le', 'date'], ['date_expedition', 'Expédié le', 'date'], ['import_id', 'Import ID']
+];
+function fmtParcelVal(v, type) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (type === 'date') return fmtDateTime(v);
+  if (type === 'bool') return (v === true || v === 1 || v === '1' || v === 'true') ? 'Oui' : 'Non';
+  if (type === 'da') return fmtDA(v);
+  if (type === 'pay') return paymentLabel(v);
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+function ensureParcelOverlay() {
+  let ov = document.getElementById('parcelOverlay');
+  if (ov) return ov;
+  ov = document.createElement('div');
+  ov.id = 'parcelOverlay';
+  ov.className = 'overlay';
+  ov.innerHTML = `<div class="dialog xwide"><div id="parcelBody"></div>
+    <div class="dialog-btns"><button class="btn btn-ghost" onclick="closeOverlay('parcelOverlay')">Fermer</button></div></div>`;
+  document.body.appendChild(ov);
+  return ov;
+}
+async function openParcelDetails(orderId, { onUpdated } = {}) {
+  ensureParcelOverlay();
+  const body = document.getElementById('parcelBody');
+  body.innerHTML = '<div class="loading"><div class="spinner"></div> Lecture du colis chez Yalidine…</div>';
+  openOverlay('parcelOverlay');
+  let data, warning = '';
+  try {
+    data = await api(`/api/orders/${encodeURIComponent(orderId)}/yalidine/status`);
+    if (onUpdated && data.order) onUpdated(data.order);
+  } catch (err) {
+    warning = err.message;
+    try {
+      const o = await api(`/api/orders/${encodeURIComponent(orderId)}`);
+      data = { tracking: o.yalidine_tracking, last_status: o.yalidine_status, parcel: o.yalidine_data, history: o.yalidine_history || [], order: o };
+    } catch { body.innerHTML = `<div class="banner banner-warn">❌ ${esc(err.message)}</div>`; return; }
+  }
+  const p = data.parcel || {};
+  const o = data.order || {};
+  const history = Array.isArray(data.history) ? data.history : [];
+  const timeline = history.length
+    ? `<ul class="timeline">${history.map(h => `
+        <li><div class="t-status">${esc(h.status || '—')}</div>
+          <div class="t-date">${esc(fmtDateTime(h.date_status))}</div>
+          ${(h.center_name || h.commune_name || h.wilaya_name) ? `<div class="t-place">📍 ${esc([h.center_name, h.commune_name, h.wilaya_name].filter(Boolean).join(' · '))}</div>` : ''}
+          ${h.reason ? `<div class="t-reason">Motif : ${esc(h.reason)}</div>` : ''}
+        </li>`).join('')}</ul>`
+    : '<p class="desc">Pas d\'historique disponible.</p>';
+  body.innerHTML = `
+    <h3>📦 ${esc(data.tracking || o.yalidine_tracking || '')} ${yalPill(data.last_status || p.last_status)}</h3>
+    <p class="desc">Commande #${esc(shortId(orderId))} — ${esc(o.customer?.name || '')} · ${esc(o.customer?.phone || '')}</p>
+    ${warning ? `<div class="banner banner-warn">⚠️ Lecture en direct impossible (${esc(warning)}) — affichage de la dernière copie enregistrée.</div>` : ''}
+    ${Object.keys(p).length ? `<div class="detail-grid">${PARCEL_FIELDS.filter(([k]) => p[k] !== undefined).map(([k, label, type]) =>
+      `<div class="detail-row"><span class="drk">${esc(label)}</span><span class="drv">${esc(fmtParcelVal(p[k], type))}</span></div>`).join('')}</div>` : ''}
+    <div class="section-title">Historique du colis</div>
+    ${timeline}
+    ${Object.keys(p).length ? `<details class="raw"><summary>Toutes les données brutes Yalidine</summary>
+      <div class="detail-grid" style="margin-top:.5rem;">${Object.keys(p).map(k =>
+        `<div class="detail-row"><span class="drk">${esc(k)}</span><span class="drv">${esc(fmtParcelVal(p[k]))}</span></div>`).join('')}</div></details>` : ''}
+    <div class="dialog-btns" style="justify-content:flex-start;">
+      ${p.label || o.yalidine_label ? `<button class="btn btn-ghost btn-sm" id="pdLabel">🖨 Bordereau</button>` : ''}
+      <button class="btn btn-ghost btn-sm" id="pdCopy">📋 Copier tracking</button>
+    </div>`;
+  const lbl = document.getElementById('pdLabel');
+  if (lbl) lbl.onclick = () => downloadLabel(p.label || o.yalidine_label, `bordereau-${data.tracking}.pdf`);
+  document.getElementById('pdCopy').onclick = (e) => copyText(data.tracking || '', e.currentTarget);
+}

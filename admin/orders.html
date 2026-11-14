@@ -5,1743 +5,1159 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Commandes — Admin Nidly</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<style>
-:root {
-  --cream: #FAF7F2;
-  --cream2: #F3EDE3;
-  --terracotta: #C47B6B;
-  --terracotta2: #A85E50;
-  --bark: #7A5C52;
-  --charcoal: #2C2420;
-  --sage: #A8B5A0;
-  --sage2: #728B68;
-  --white: #FFFFFF;
-  --border: rgba(196,123,107,0.18);
-  --shadow: 0 4px 24px rgba(44,36,32,0.07);
-  --shadow-lg: 0 12px 40px rgba(44,36,32,0.12);
-  --radius: 0.9rem;
-  --radius-sm: 0.5rem;
-}
-*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: var(--cream); font-family: 'DM Sans', sans-serif; color: var(--charcoal); min-height: 100vh; }
-
-/* ── Nav ── */
-.admin-nav {
-  background: var(--charcoal); color: white;
-  padding: 0 2rem; height: 56px;
-  display: flex; align-items: center; justify-content: space-between;
-  position: sticky; top: 0; z-index: 100;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.2);
-}
-.nav-brand { font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; letter-spacing: 0.04em; color: var(--cream); flex-shrink: 0; }
-.nav-brand span { color: var(--terracotta); }
-.admin-nav { flex-wrap: wrap; height: auto; min-height: 56px; gap: 0.6rem 1.2rem; padding: 0.7rem 2rem; }
-.nav-links-admin { display: flex; align-items: center; gap: 1.3rem; flex-wrap: wrap; }
-.nav-link { color: rgba(255,255,255,0.62); text-decoration: none; font-size: 0.82rem; transition: color .2s; padding-bottom: 0.2rem; border-bottom: 2px solid transparent; white-space: nowrap; }
-.nav-link:hover { color: white; }
-.nav-link.active { color: white; font-weight: 600; border-bottom-color: var(--terracotta); }
-.nav-right { display: flex; align-items: center; gap: 1.2rem; margin-left: auto; }
-.nav-right a { color: rgba(255,255,255,0.7); text-decoration: none; font-size: 0.82rem; transition: color .2s; white-space: nowrap; }
-.nav-right a:hover { color: white; }
-.nav-logout { color: #D4A5A0 !important; cursor: pointer; background: none; border: none; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; }
-.nav-logout:hover { color: #EFA5A0 !important; }
-@media (max-width: 760px) { .nav-links-admin { order: 3; width: 100%; justify-content: flex-start; gap: 1rem; } }
-
-/* ── Layout ── */
-.container { max-width: 1120px; margin: 0 auto; padding: 2rem 1.5rem; }
-
-/* ── Stats ── */
-.stats-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
-  margin-bottom: 1.8rem;
-}
-@media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
-.stat-card {
-  background: var(--white); border-radius: var(--radius);
-  padding: 1.1rem 1.3rem; border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-.stat-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--bark); font-weight: 500; margin-bottom: 0.35rem; }
-.stat-value { font-size: 1.9rem; font-family: 'Cormorant Garamond', serif; font-weight: 600; color: var(--charcoal); line-height: 1; }
-.stat-value.terracotta { color: var(--terracotta); }
-.stat-value.sage { color: var(--sage2); }
-.stat-value.blue { color: #5C6BC0; }
-
-/* ── Top bar ── */
-.top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.2rem; flex-wrap: wrap; gap: 0.8rem; }
-.page-title { font-family: 'Cormorant Garamond', serif; font-size: 1.8rem; color: var(--charcoal); }
-
-.btn-add-order {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  background: var(--terracotta); color: white; border: none;
-  padding: 0.55rem 1.2rem; border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 500;
-  cursor: pointer; transition: all 0.2s;
-}
-.btn-add-order:hover { background: var(--terracotta2); }
-
-/* ── Filters ── */
-.filters-bar {
-  background: var(--white); border-radius: var(--radius);
-  padding: 0.9rem 1.2rem; margin-bottom: 1.2rem;
-  border: 1px solid var(--border); box-shadow: var(--shadow);
-  display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap;
-}
-.filter-group { display: flex; align-items: center; gap: 0.45rem; }
-.filter-group label { font-size: 0.75rem; color: var(--bark); font-weight: 500; white-space: nowrap; }
-.filters-bar input[type="date"], .filters-bar select {
-  padding: 0.4rem 0.65rem; border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif;
-  font-size: 0.82rem; color: var(--charcoal); background: var(--cream);
-  outline: none; transition: border-color .2s;
-}
-.filters-bar input[type="date"]:focus, .filters-bar select:focus { border-color: var(--terracotta); }
-.search-wrap {
-  display: flex; align-items: center; gap: 0.4rem;
-  background: var(--cream); border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm); padding: 0 0.7rem; transition: border-color .2s;
-}
-.search-wrap:focus-within { border-color: var(--terracotta); }
-.search-wrap svg { width: 13px; opacity: 0.5; flex-shrink: 0; }
-.search-wrap input {
-  border: none; background: transparent; padding: 0.4rem 0;
-  font-family: 'DM Sans', sans-serif; font-size: 0.82rem; color: var(--charcoal);
-  outline: none; width: 170px;
-}
-.search-wrap input::placeholder { color: var(--bark); opacity: 0.55; }
-.btn-reset {
-  padding: 0.4rem 0.85rem; background: none;
-  border: 1.5px solid var(--border); border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: 0.78rem; color: var(--bark); cursor: pointer;
-}
-.btn-reset:hover { background: var(--cream2); }
-.orders-count { margin-left: auto; font-size: 0.78rem; color: var(--bark); }
-
-/* ── Order card ── */
-.order-card {
-  background: var(--white); border-radius: var(--radius);
-  padding: 1.4rem 1.5rem; margin-bottom: 1rem;
-  border: 1px solid var(--border); box-shadow: var(--shadow);
-  transition: box-shadow 0.2s;
-}
-.order-card:hover { box-shadow: var(--shadow-lg); }
-
-.order-header {
-  display: flex; justify-content: space-between; align-items: flex-start;
-  flex-wrap: wrap; gap: 0.8rem; margin-bottom: 1.1rem;
-  padding-bottom: 1rem; border-bottom: 1px solid var(--border);
-}
-.order-id-block .oid { font-weight: 600; color: var(--charcoal); font-size: 0.98rem; font-family: 'DM Sans', monospace; }
-.order-id-block .odate { font-size: 0.8rem; color: var(--bark); margin-top: 0.15rem; }
-.order-badges { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-
-.badge {
-  padding: 0.3rem 0.75rem; border-radius: 2rem;
-  font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
-}
-.badge-pending   { background: #FFF3E0; color: #BF360C; }
-.badge-confirmed { background: #E8F5E9; color: #1B5E20; }
-.badge-shipped   { background: #E3F2FD; color: #0D47A1; }
-.badge-delivered { background: #D6E0D2; color: #33691E; }
-.badge-cancelled { background: #FAFAFA; color: #616161; border: 1px solid #ddd; }
-.badge-yalidine  { background: #EDE7F6; color: #4527A0; }
-
-/* ── Grid info ── */
-.order-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.8rem; }
-@media (max-width: 580px) { .order-grid { grid-template-columns: 1fr; } }
-
-.info-block .label {
-  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.07em;
-  color: var(--terracotta); font-weight: 600; margin-bottom: 0.35rem;
-}
-.info-block .value { font-size: 0.87rem; color: var(--charcoal); line-height: 1.6; }
-.info-block .value span { display: block; }
-
-.copy-row { display: flex; gap: 0.4rem; margin-top: 0.55rem; flex-wrap: wrap; }
-
-.btn-xs {
-  display: inline-flex; align-items: center; gap: 0.3rem;
-  padding: 0.3rem 0.65rem; border: none; border-radius: 0.4rem;
-  font-family: 'DM Sans', sans-serif; font-size: 0.73rem; font-weight: 500;
-  cursor: pointer; transition: all .2s; white-space: nowrap;
-}
-.btn-xs-call  { background: #E8F5E9; color: #2E7D32; text-decoration: none; }
-.btn-xs-call:hover { background: #C8E6C9; }
-.btn-xs-copy  { background: var(--cream2); color: var(--bark); }
-.btn-xs-copy:hover { background: #E8DDD8; }
-.btn-xs-copy.copied { background: #E8F5E9; color: #2E7D32; }
-.btn-xs-danger { background: #FFEBEE; color: #C62828; }
-.btn-xs-danger:hover { background: #FFCDD2; }
-
-/* ── Items ── */
-.items-list { font-size: 0.87rem; color: var(--bark); }
-.item-row { display: flex; justify-content: space-between; padding: 0.2rem 0; }
-.item-row:not(:last-child) { border-bottom: 1px dashed rgba(196,123,107,0.15); }
-.total-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding-top: 0.7rem; margin-top: 0.3rem; border-top: 1.5px solid var(--border);
-}
-.total-amount { font-weight: 600; color: var(--terracotta); font-size: 1.05rem; }
-.ship-badge {
-  font-size: 0.72rem; padding: 0.2rem 0.6rem; border-radius: 1rem;
-  background: var(--cream2); color: var(--bark);
-}
-
-/* ── Notes ── */
-.notes-block {
-  margin-top: 0.7rem; padding: 0.55rem 0.75rem;
-  background: #FFF8F5; border-radius: var(--radius-sm);
-  font-size: 0.83rem; color: var(--bark);
-  border-left: 3px solid var(--terracotta);
-}
-
-/* ── Yalidine section ── */
-.yalidine-section {
-  margin-top: 0.8rem; padding: 0.8rem 1rem;
-  background: #F3EFFC; border-radius: var(--radius-sm);
-  border: 1px solid #D1C4E9;
-}
-.yalidine-section .yal-title {
-  font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.07em;
-  color: #4527A0; font-weight: 600; margin-bottom: 0.5rem;
-}
-.yal-tracking { font-family: monospace; font-size: 0.92rem; font-weight: 600; color: #311B92; }
-.yal-status   { font-size: 0.78rem; color: #5E35B1; margin-top: 0.2rem; }
-
-/* ── Actions ── */
-.order-actions {
-  display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem;
-  padding-top: 0.9rem; border-top: 1px solid var(--border); align-items: center;
-}
-.btn-action {
-  padding: 0.45rem 1rem; border: none; border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: 0.8rem; font-weight: 500;
-  cursor: pointer; transition: all 0.2s;
-}
-.btn-confirm { background: var(--sage); color: white; }
-.btn-confirm:hover { background: var(--sage2); }
-.btn-ship    { background: #5C6BC0; color: white; }
-.btn-ship:hover { background: #3949AB; }
-.btn-deliver { background: #43A047; color: white; }
-.btn-deliver:hover { background: #2E7D32; }
-.btn-cancel  { background: #EEE; color: #555; }
-.btn-cancel:hover { background: #DDD; }
-.btn-yalidine {
-  background: #512DA8; color: white;
-  display: inline-flex; align-items: center; gap: 0.4rem;
-}
-.btn-yalidine:hover { background: #4527A0; }
-.btn-yalidine:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn-delete-order {
-  margin-left: auto; padding: 0.4rem 0.85rem;
-  border: 1.5px solid #FFCDD2; border-radius: var(--radius-sm);
-  background: none; color: #C62828; font-size: 0.77rem; font-weight: 500;
-  cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all .2s;
-}
-.btn-delete-order:hover { background: #FFEBEE; }
-
-/* ── Bulk action bar ── */
-.bulk-bar {
-  background: var(--charcoal); color: white;
-  border-radius: var(--radius); padding: .85rem 1.2rem;
-  margin-bottom: 1.1rem; display: flex; align-items: center;
-  gap: .8rem; flex-wrap: wrap;
-  box-shadow: 0 4px 20px rgba(44,36,32,.18);
-}
-.bulk-bar-label { font-size: .82rem; opacity: .75; flex: 1; min-width: 120px; }
-.btn-bulk {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .5rem 1.1rem; border: none; border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: .82rem; font-weight: 500;
-  cursor: pointer; transition: all .2s; white-space: nowrap;
-}
-.btn-bulk-confirm  { background: var(--sage);  color: white; }
-.btn-bulk-confirm:hover  { background: var(--sage2); }
-.btn-bulk-yalidine { background: #512DA8; color: white; }
-.btn-bulk-yalidine:hover { background: #4527A0; }
-.btn-bulk:disabled { opacity: .45; cursor: not-allowed; }
-
-/* ── Sélection multiple (checkboxes) ── */
-.order-select-wrap { display: flex; align-items: flex-start; gap: .65rem; }
-.order-select-cb { width: 17px; height: 17px; margin-top: .2rem; accent-color: var(--terracotta); cursor: pointer; flex-shrink: 0; }
-.order-select-cb:disabled { opacity: .3; cursor: not-allowed; }
-
-.selection-bar {
-  background: #2C2420; color: white;
-  border-radius: var(--radius); padding: .85rem 1.2rem;
-  margin-bottom: 1.1rem; display: flex; align-items: center;
-  gap: .8rem; flex-wrap: wrap;
-  box-shadow: 0 4px 20px rgba(44,36,32,.18);
-}
-.select-all-row { display: flex; align-items: center; gap: .5rem; font-size: .8rem; color: rgba(255,255,255,.85); margin: 0; cursor: pointer; white-space: nowrap; }
-.select-all-row input { width: 16px; height: 16px; accent-color: var(--terracotta); cursor: pointer; }
-.selection-bar-label { font-size: .82rem; opacity: .8; flex: 1; min-width: 140px; }
-.btn-selection-action {
-  display: inline-flex; align-items: center; gap: .4rem;
-  padding: .5rem 1.1rem; border: none; border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: .82rem; font-weight: 500;
-  cursor: pointer; transition: all .2s; white-space: nowrap;
-  background: #512DA8; color: white;
-}
-.btn-selection-action:hover { background: #4527A0; }
-.btn-selection-action:disabled { opacity: .45; cursor: not-allowed; }
-.btn-selection-clear {
-  padding: .5rem 1rem; border: 1.5px solid rgba(255,255,255,.25); border-radius: var(--radius-sm);
-  background: none; color: rgba(255,255,255,.8); font-size: .8rem; cursor: pointer;
-  font-family: 'DM Sans', sans-serif; transition: all .2s;
-}
-.btn-selection-clear:hover { background: rgba(255,255,255,.1); }
-.btn-selection-clear:disabled { opacity: .35; cursor: not-allowed; }
-
-/* ── Bulk progress modal ── */
-.bulk-modal { max-width: 520px; width: 95%; }
-.bulk-progress-wrap {
-  background: var(--cream2); border-radius: var(--radius-sm);
-  padding: .6rem .9rem; margin: .9rem 0;
-  font-size: .83rem; color: var(--bark); line-height: 1.9;
-  max-height: 240px; overflow-y: auto;
-}
-.bulk-progress-bar-bg {
-  background: var(--border); border-radius: 2rem; height: 7px;
-  margin: .6rem 0 .3rem; overflow: hidden;
-}
-.bulk-progress-bar { height: 100%; background: var(--sage); border-radius: 2rem; transition: width .3s; }
-.bulk-status-text { font-size: .78rem; color: var(--bark); text-align: center; }
-
-/* ── Empty / Loading ── */
-.empty-state { text-align: center; padding: 4rem 2rem; color: var(--bark); }
-.empty-state svg { width: 48px; opacity: 0.2; margin-bottom: 1rem; display: block; margin-left: auto; margin-right: auto; }
-.loading { display: flex; align-items: center; justify-content: center; gap: 0.7rem; padding: 3rem; color: var(--bark); }
-.spinner { width: 22px; height: 22px; border: 2px solid var(--border); border-top-color: var(--terracotta); border-radius: 50%; animation: spin 0.7s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* ── Toast ── */
-.toast {
-  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
-  background: var(--charcoal); color: white;
-  padding: 0.65rem 1.3rem; border-radius: 2rem;
-  font-size: 0.83rem; opacity: 0; pointer-events: none;
-  transition: opacity .3s; z-index: 9999; white-space: nowrap;
-}
-.toast.show { opacity: 1; }
-
-/* ── Dialog ── */
-.overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
-  display: flex; align-items: center; justify-content: center;
-  opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9000;
-}
-.overlay.active { opacity: 1; pointer-events: all; }
-.dialog {
-  background: white; padding: 2rem; border-radius: 1.1rem;
-  max-width: 420px; width: 92%; box-shadow: var(--shadow-lg);
-  animation: popIn .22s ease;
-}
-@keyframes popIn { from { transform: scale(.88); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.dialog h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.4rem; margin-bottom: 0.5rem; color: var(--charcoal); }
-.dialog p  { font-size: 0.86rem; color: var(--bark); margin-bottom: 1.4rem; line-height: 1.5; }
-.dialog-btns { display: flex; gap: 0.7rem; justify-content: flex-end; }
-.btn-dlg { padding: 0.55rem 1.2rem; border-radius: var(--radius-sm); font-family: 'DM Sans', sans-serif; font-size: 0.86rem; cursor: pointer; }
-.btn-dlg-cancel { border: 1.5px solid var(--border); background: none; color: var(--bark); }
-.btn-dlg-cancel:hover { background: var(--cream2); }
-.btn-dlg-danger { border: none; background: #C62828; color: white; }
-.btn-dlg-danger:hover { background: #B71C1C; }
-
-/* ── Yalidine modal ── */
-.yal-modal { max-width: 580px; width: 95%; }
-.yal-modal h3 { font-size: 1.3rem; margin-bottom: 0.3rem; }
-.yal-info { background: var(--cream2); border-radius: var(--radius-sm); padding: 0.9rem 1rem; margin-bottom: 1.2rem; font-size: 0.85rem; line-height: 1.7; }
-.yal-info strong { color: var(--terracotta); }
-.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin-bottom: 0.8rem; }
-.form-row.full { grid-template-columns: 1fr; }
-.form-group { display: flex; flex-direction: column; gap: 0.3rem; }
-.form-group label { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--bark); font-weight: 500; }
-.form-group input, .form-group select {
-  padding: 0.5rem 0.75rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
-  font-family: 'DM Sans', sans-serif; font-size: 0.85rem; color: var(--charcoal);
-  background: var(--cream); outline: none; transition: border-color .2s;
-}
-.form-group input:focus, .form-group select:focus { border-color: var(--terracotta); }
-.form-group input[type="checkbox"] { width: auto; }
-.checkbox-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--charcoal); }
-.yal-actions { display: flex; gap: 0.7rem; justify-content: flex-end; margin-top: 1rem; }
-.btn-dlg-yal { border: none; background: #512DA8; color: white; }
-.btn-dlg-yal:hover { background: #4527A0; }
-.btn-dlg-yal:disabled { opacity: 0.55; cursor: not-allowed; }
-
-/* ── Add order modal ── */
-.add-modal { max-width: 640px; width: 95%; max-height: 88vh; overflow-y: auto; }
-.section-title { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--terracotta); font-weight: 600; margin: 1rem 0 0.7rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
-.items-builder { }
-.item-builder-row { display: grid; grid-template-columns: 1fr 80px 90px auto; gap: 0.5rem; margin-bottom: 0.5rem; align-items: center; }
-.item-builder-row input { padding: 0.45rem 0.65rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: 0.82rem; font-family: 'DM Sans', sans-serif; outline: none; background: var(--cream); }
-.item-builder-row input:focus { border-color: var(--terracotta); }
-.btn-rem-item { padding: 0.42rem 0.6rem; border: 1.5px solid #FFCDD2; border-radius: var(--radius-sm); background: none; color: #C62828; cursor: pointer; font-size: 0.8rem; }
-.btn-add-item { margin-top: 0.2rem; padding: 0.4rem 0.9rem; border: 1.5px dashed var(--border); border-radius: var(--radius-sm); background: none; color: var(--bark); font-size: 0.8rem; cursor: pointer; font-family: 'DM Sans', sans-serif; }
-.btn-add-item:hover { background: var(--cream2); }
-</style>
+<link rel="stylesheet" href="admin.css">
 </head>
 <body>
 
-<!-- Nav -->
-<nav class="admin-nav">
-  <div class="nav-brand">Nidly <span>Admin</span></div>
-  <div class="nav-links-admin">
-    <a href="orders.html" class="nav-link active">Commandes</a>
-    <a href="products.html" class="nav-link">Produits</a>
-    <a href="admins.html" class="nav-link">Admins</a>
-    <a href="stats.html" class="nav-link">Statistiques</a>
-    <a href="deliveries.html" class="nav-link">Livraisons</a>
-  </div>
-  <div class="nav-right">
-    <a href="../index.html" target="_blank">Voir la boutique ↗</a>
-    <button class="nav-logout" onclick="logout()">Déconnexion</button>
-  </div>
-</nav>
-
-<!-- Toast -->
+<nav class="admin-nav" id="adminNav"></nav>
 <div id="toast" class="toast"></div>
 
-<!-- Delete confirm dialog -->
-<div id="deleteOverlay" class="overlay">
-  <div class="dialog">
-    <h3>Supprimer la commande ?</h3>
-    <p>Cette action est irréversible. La commande sera définitivement supprimée.</p>
-    <div class="dialog-btns">
-      <button class="btn-dlg btn-dlg-cancel" onclick="closeOverlay('deleteOverlay')">Annuler</button>
-      <button class="btn-dlg btn-dlg-danger" id="confirmDeleteBtn">Supprimer</button>
-    </div>
-  </div>
-</div>
-
-<!-- Yalidine modal -->
-<div id="yalOverlay" class="overlay">
-  <div class="dialog yal-modal">
-    <h3>📦 Envoyer à Yalidine</h3>
-    <p style="font-size:.82rem;color:var(--bark);margin-bottom:1rem;" id="yalOrderInfo"></p>
-    <div id="yalInfoBlock" class="yal-info"></div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Wilaya destination (Yalidine)</label>
-        <input type="text" id="yalWilayaName" placeholder="ex: Alger">
-      </div>
-      <div class="form-group">
-        <label>Commune destination (Yalidine)</label>
-        <input type="text" id="yalCommuneName" placeholder="ex: Bir Mourad Raïs">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Type livraison</label>
-        <select id="yalIsStopdesk" onchange="toggleStopdeskField()">
-          <option value="desk">Stop desk (point relais)</option>
-          <option value="maison">À domicile</option>
-        </select>
-      </div>
-      <div class="form-group" id="yalStopdeskGroup">
-        <label>Bureau stop desk</label>
-        <select id="yalStopdeskSelect" style="padding:.5rem .75rem;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:'DM Sans',sans-serif;font-size:.85rem;background:var(--cream);outline:none;">
-          <option value="">— Choisir la wilaya d'abord —</option>
-        </select>
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Poids (kg)</label>
-        <input type="number" id="yalWeight" value="0.3" min="0" step="0.1">
-      </div>
-      <div class="form-group">
-        <label>Valeur déclarée (DA)</label>
-        <input type="number" id="yalDeclaredValue" min="0">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Longueur cm</label><input type="number" id="yalLength" value="0" min="0">
-      </div>
-      <div class="form-group">
-        <label>Largeur cm</label><input type="number" id="yalWidth" value="0" min="0">
-      </div>
-    </div>
-    <div class="form-row">
-      <div class="form-group">
-        <label>Hauteur cm</label><input type="number" id="yalHeight" value="0" min="0">
-      </div>
-      <div class="form-group" style="justify-content:flex-end;padding-top:1.3rem;">
-        <label class="checkbox-row">
-          <input type="checkbox" id="yalFreeshipping"> Livraison gratuite (sender)
-        </label>
-      </div>
-    </div>
-    <div class="yal-actions">
-      <button class="btn-dlg btn-dlg-cancel" onclick="closeOverlay('yalOverlay')">Annuler</button>
-      <button class="btn-dlg btn-dlg-yal" id="yalSendBtn" onclick="sendToYalidine()">🚀 Créer le colis</button>
-    </div>
-  </div>
-</div>
-
-<!-- Add order modal -->
-<div id="addOrderOverlay" class="overlay">
-  <div class="dialog add-modal">
-    <h3 style="font-family:'Cormorant Garamond',serif;font-size:1.5rem;">➕ Nouvelle commande</h3>
-    <p style="font-size:.82rem;color:var(--bark);margin-bottom:.3rem;">Ajout manuel d'une commande</p>
+<!-- ═══ Modal : créer / modifier une commande ═══ -->
+<div id="orderFormOverlay" class="overlay" data-locked="1">
+  <div class="dialog wide">
+    <h3 id="ofTitle">Nouvelle commande</h3>
+    <p class="desc" id="ofDesc"></p>
+    <div id="ofYalWarn"></div>
 
     <div class="section-title">Client</div>
     <div class="form-row">
-      <div class="form-group"><label>Nom complet</label><input type="text" id="addName" placeholder="Mohamed Benali"></div>
-      <div class="form-group"><label>Téléphone</label><input type="text" id="addPhone" placeholder="0550123456"></div>
+      <div class="form-group"><label>Nom complet</label><input type="text" id="ofName" placeholder="Mohamed Benali" autocomplete="off"></div>
+      <div class="form-group"><label>Téléphone</label><input type="tel" id="ofPhone" placeholder="0550123456" autocomplete="off"></div>
     </div>
 
-
-    <div class="section-title">Livraison</div>
+    <div class="section-title">Livraison <small style="text-transform:none;letter-spacing:0;color:var(--bark);font-weight:400;">— listes Yalidine triées de A à Z</small></div>
     <div class="form-row">
-      <div class="form-group">
-        <label>Wilaya</label>
-        <select id="addWilaya" onchange="loadCommunesForAdd()">
-          <option value="">Choisir...</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Commune</label>
-        <select id="addCommune" onchange="recomputeAddShipping()"><option value="">Choisir la wilaya d'abord</option></select>
-      </div>
+      <div class="form-group"><label>Wilaya</label><select id="ofWilaya"><option value="">Chargement…</option></select></div>
+      <div class="form-group"><label>Commune</label><select id="ofCommune" disabled><option value="">Choisir la wilaya d'abord</option></select></div>
     </div>
     <div class="form-row">
       <div class="form-group">
-        <label>Type livraison</label>
-        <select id="addShippingType" onchange="toggleAddShippingFields()">
-          <option value="desk">Stop desk</option>
-          <option value="maison">À domicile</option>
-        </select>
+        <label>Type de livraison</label>
+        <select id="ofType"><option value="desk">📦 Stop desk (bureau Yalidine)</option><option value="maison">🏠 À domicile</option></select>
       </div>
       <div class="form-group">
-        <label>Frais livraison (DA) <small style="color:var(--sage2);">auto</small></label>
-        <input type="number" id="addShippingPrice" value="0" min="0">
+        <label>Frais de livraison (DA) <small id="ofFeeHint">auto</small></label>
+        <div class="inline-input">
+          <input type="number" id="ofFee" value="0" min="0">
+          <button type="button" class="btn btn-ghost btn-sm" id="ofFeeAuto" title="Recalculer avec le tarif Yalidine">↻</button>
+        </div>
       </div>
     </div>
-    <!-- Bureau stop desk -->
-    <div class="form-row" id="addBureauRow" style="display:flex;">
-      <div class="form-group" style="flex:1;">
-        <label>Bureau stop desk</label>
-        <select id="addBureauSelect" style="padding:.5rem .75rem;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:.85rem;font-family:'DM Sans',sans-serif;background:var(--cream);">
-          <option value="">Choisir la wilaya d'abord</option>
-        </select>
-      </div>
+    <div class="form-row full" id="ofBureauRow">
+      <div class="form-group"><label>Bureau stop desk</label><select id="ofBureau" disabled><option value="">Choisir la wilaya d'abord</option></select></div>
     </div>
-    <!-- Adresse domicile -->
-    <div class="form-row" id="addAddressRow" style="display:none;">
-      <div class="form-group" style="flex:1;">
-        <label>Adresse (rue, bâtiment...)</label>
-        <input type="text" id="addAddress" placeholder="Cité des roses, Bt A">
-      </div>
+    <div class="form-row full" id="ofAddressRow" style="display:none;">
+      <div class="form-group"><label>Adresse (rue, bâtiment…)</label><input type="text" id="ofAddress" placeholder="Cité des roses, Bt A"></div>
     </div>
 
     <div class="section-title">Articles</div>
-    <div id="itemsBuilder" class="items-builder"></div>
-    <button class="btn-add-item" onclick="addItemRow()">+ Ajouter un article</button>
+    <div class="quick-products" id="ofQuick"></div>
+    <datalist id="ofCatalog"></datalist>
+    <div id="ofItems"></div>
+    <button class="btn-add-item" type="button" id="ofAddItem">+ Ajouter un article</button>
+    <div class="totals-box" id="ofTotals"></div>
 
-    <div class="form-row full" style="margin-top:1rem;">
-      <div class="form-group"><label>Notes (optionnel)</label><input type="text" id="addNotes" placeholder="ex: appeler avant livraison"></div>
-    </div>
-
-    <div class="yal-actions">
-      <button class="btn-dlg btn-dlg-cancel" onclick="closeOverlay('addOrderOverlay')">Annuler</button>
-      <button class="btn-dlg" style="background:var(--terracotta);color:white;border:none;" onclick="submitAddOrder()">✓ Créer la commande</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── BULK CONFIRM MODAL ── -->
-<div id="bulkConfirmOverlay" class="overlay">
-  <div class="dialog bulk-modal">
-    <h3>✓ Confirmation en masse</h3>
-    <p id="bulkConfirmDesc" style="margin-bottom:.5rem;"></p>
-    <div class="bulk-progress-wrap" id="bulkConfirmLog"></div>
-    <div class="bulk-progress-bar-bg"><div class="bulk-progress-bar" id="bulkConfirmBar" style="width:0%"></div></div>
-    <div class="bulk-status-text" id="bulkConfirmStatus"></div>
-    <div class="dialog-btns" style="margin-top:1.2rem;">
-      <button class="btn-dlg btn-dlg-cancel" id="bulkConfirmCancelBtn" onclick="closeOverlay('bulkConfirmOverlay')">Fermer</button>
-      <button class="btn-dlg" id="bulkConfirmStartBtn" style="background:var(--sage);color:white;border:none;" onclick="runBulkConfirm()">▶ Lancer</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── BULK YALIDINE MODAL ── -->
-<div id="bulkYalOverlay" class="overlay">
-  <div class="dialog bulk-modal" style="max-width:560px;">
-    <h3>🚀 Bordereaux en masse</h3>
-    <p id="bulkYalDesc" style="margin-bottom:.8rem;font-size:.84rem;color:var(--bark);"></p>
-    <div style="background:var(--cream2);border-radius:var(--radius-sm);padding:.8rem 1rem;font-size:.82rem;color:var(--bark);margin-bottom:1rem;">
-      ⚙️ Ces paramètres s'appliquent à <strong>toutes</strong> les commandes. Le poids/dimensions sont indicatifs.
-    </div>
+    <div class="section-title">Autres</div>
     <div class="form-row">
-      <div class="form-group"><label>Poids (kg)</label><input type="number" id="bulkWeight" value="0.5" min="0" step="0.1"></div>
-      <div class="form-group"><label>Valeur déclarée</label><small style="font-size:.7rem;color:var(--sage2);">auto = total produit</small></div>
-    </div>
-    <div class="form-row">
-      <div class="form-group"><label>Long. (cm)</label><input type="number" id="bulkLength" value="20" min="0"></div>
-      <div class="form-group"><label>Larg. (cm)</label><input type="number" id="bulkWidth"  value="15" min="0"></div>
-      <div class="form-group"><label>Haut. (cm)</label><input type="number" id="bulkHeight" value="10" min="0"></div>
-    </div>
-    <div class="checkbox-row" style="margin-bottom:.6rem;">
-      <input type="checkbox" id="bulkFreeshipping">
-      <label for="bulkFreeshipping" style="font-size:.84rem;">Livraison gratuite (freeshipping)</label>
-    </div>
-    <div class="bulk-progress-wrap" id="bulkYalLog" style="display:none;"></div>
-    <div class="bulk-progress-bar-bg" id="bulkYalBarBg" style="display:none;"><div class="bulk-progress-bar" id="bulkYalBar" style="width:0%;background:#512DA8;"></div></div>
-    <div class="bulk-status-text" id="bulkYalStatus"></div>
-    <div class="yal-actions" style="margin-top:1rem;">
-      <button class="btn-dlg btn-dlg-cancel" onclick="closeOverlay('bulkYalOverlay')">Fermer</button>
-      <button class="btn-dlg btn-dlg-yal" id="bulkYalStartBtn" onclick="runBulkYalidine()">🚀 Créer tous les bordereaux</button>
-    </div>
-  </div>
-</div>
-
-<!-- ── SELECTION MODAL (checkboxes) : confirmer + envoyer vers Yalidine ── -->
-<div id="selectionYalOverlay" class="overlay">
-  <div class="dialog bulk-modal" style="max-width:560px;">
-    <h3>🚀 Confirmer &amp; Envoyer vers Yalidine</h3>
-    <p id="selectionYalDesc" style="margin-bottom:.8rem;font-size:.84rem;color:var(--bark);"></p>
-    <div style="background:var(--cream2);border-radius:var(--radius-sm);padding:.8rem 1rem;font-size:.82rem;color:var(--bark);margin-bottom:1rem;">
-      ⚙️ Les commandes sélectionnées <strong>en attente</strong> seront d'abord confirmées, puis toutes les commandes sélectionnées (hors annulées / déjà envoyées) recevront un bordereau Yalidine avec ces paramètres.
-    </div>
-    <div class="form-row">
-      <div class="form-group"><label>Poids (kg)</label><input type="number" id="selWeight" value="0.5" min="0" step="0.1"></div>
-      <div class="form-group"><label>Valeur déclarée</label><small style="font-size:.7rem;color:var(--sage2);">auto = total produit</small></div>
-    </div>
-    <div class="form-row">
-      <div class="form-group"><label>Long. (cm)</label><input type="number" id="selLength" value="20" min="0"></div>
-      <div class="form-group"><label>Larg. (cm)</label><input type="number" id="selWidth"  value="15" min="0"></div>
-      <div class="form-group"><label>Haut. (cm)</label><input type="number" id="selHeight" value="10" min="0"></div>
-    </div>
-    <div class="checkbox-row" style="margin-bottom:.6rem;">
-      <input type="checkbox" id="selFreeshipping">
-      <label for="selFreeshipping" style="font-size:.84rem;">Livraison gratuite (freeshipping)</label>
-    </div>
-    <div class="checkbox-row" style="margin-bottom:.6rem;">
-      <input type="checkbox" id="selAutoDownload" checked>
-      <label for="selAutoDownload" style="font-size:.84rem;">Télécharger automatiquement chaque bordereau créé</label>
-    </div>
-    <div class="bulk-progress-wrap" id="selYalLog" style="display:none;"></div>
-    <div class="bulk-progress-bar-bg" id="selYalBarBg" style="display:none;"><div class="bulk-progress-bar" id="selYalBar" style="width:0%;background:#512DA8;"></div></div>
-    <div class="bulk-status-text" id="selYalStatus"></div>
-    <div class="yal-actions" style="margin-top:1rem;">
-      <button class="btn-dlg btn-dlg-cancel" onclick="closeOverlay('selectionYalOverlay')">Fermer</button>
-      <button class="btn-dlg btn-dlg-yal" id="selYalStartBtn" onclick="runSelectionAction()">🚀 Lancer</button>
-    </div>
-  </div>
-</div>
-
-<!-- Main -->
-<div class="container">
-
-  <!-- Stats -->
-  <div class="stats-grid" id="statsGrid">
-    <div class="stat-card"><div class="stat-label">Total commandes</div><div class="stat-value" id="statTotal">—</div></div>
-    <div class="stat-card"><div class="stat-label">En attente</div><div class="stat-value terracotta" id="statPending">—</div></div>
-    <div class="stat-card"><div class="stat-label">Confirmées</div><div class="stat-value sage" id="statConfirmed">—</div></div>
-    <div class="stat-card"><div class="stat-label">Expédiées</div><div class="stat-value blue" id="statShipped">—</div></div>
-  </div>
-
-  <!-- Top bar -->
-  <div class="top-bar">
-    <h1 class="page-title">Commandes</h1>
-    <button class="btn-add-order" onclick="openAddOrder()">+ Nouvelle commande</button>
-  </div>
-
-  <!-- Filters -->
-  <div class="filters-bar">
-    <div class="filter-group">
-      <div class="search-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-        <input type="text" id="filterSearch" placeholder="Nom, téléphone..." oninput="applyFilters()">
+      <div class="form-group"><label>Notes internes</label><textarea id="ofNotes" rows="2" style="min-height:60px;" placeholder="ex : appeler avant livraison"></textarea></div>
+      <div class="form-group" id="ofStatusGroup">
+        <label>Statut</label>
+        <select id="ofStatus">
+          <option value="pending">En attente</option><option value="confirmed">Confirmée</option>
+          <option value="shipped">Expédiée</option><option value="delivered">Livrée</option>
+          <option value="returned">Retournée</option><option value="cancelled">Annulée</option>
+        </select>
       </div>
     </div>
-    <div class="filter-group">
-      <label>De</label>
-      <input type="date" id="filterFrom" onchange="applyFilters()">
+    <label class="checkbox-row" id="ofConfirmRow"><input type="checkbox" id="ofConfirmNow" checked> Marquer directement comme <b>confirmée</b></label>
+    <label class="checkbox-row" id="ofSyncRow"><input type="checkbox" id="ofSyncYal" checked> Mettre à jour aussi le colis chez Yalidine <small style="color:var(--bark);">(possible tant qu'il est « En préparation »)</small></label>
+
+    <div class="dialog-btns">
+      <button class="btn btn-ghost" type="button" onclick="closeOverlay('orderFormOverlay')">Annuler</button>
+      <button class="btn btn-primary" type="button" id="ofSubmit">✓ Enregistrer</button>
     </div>
-    <div class="filter-group">
-      <label>Au</label>
-      <input type="date" id="filterTo" onchange="applyFilters()">
+  </div>
+</div>
+
+<!-- ═══ Modal : envoyer UNE commande à Yalidine ═══ -->
+<div id="sendOverlay" class="overlay">
+  <div class="dialog wide">
+    <h3>📦 Envoyer à Yalidine</h3>
+    <p class="desc" id="sendDesc"></p>
+    <div class="info-box" id="sendSummary"></div>
+    <div class="form-row full" id="sendBureauRow">
+      <div class="form-group"><label>Bureau stop desk</label><select id="sendBureau"><option value="">—</option></select></div>
     </div>
+    <div class="form-row three">
+      <div class="form-group"><label>Poids (kg)</label><input type="number" id="sendWeight" min="0" step="0.1"></div>
+      <div class="form-group"><label>Valeur déclarée (DA)</label><input type="number" id="sendDeclared" min="0"></div>
+      <div class="form-group"><label>Longueur (cm)</label><input type="number" id="sendLength" min="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Largeur (cm)</label><input type="number" id="sendWidth" min="0"></div>
+      <div class="form-group"><label>Hauteur (cm)</label><input type="number" id="sendHeight" min="0"></div>
+    </div>
+    <label class="checkbox-row"><input type="checkbox" id="sendInsurance"> Assurance (sur la valeur déclarée)</label>
+    <label class="checkbox-row"><input type="checkbox" id="sendFree"> Livraison gratuite pour le client (frais payés par moi)</label>
+    <label class="checkbox-row"><input type="checkbox" id="sendDownload" checked> Télécharger le bordereau après création</label>
+    <div class="dialog-btns">
+      <button class="btn btn-ghost" type="button" data-edit-from-send>✏️ Modifier la commande</button>
+      <button class="btn btn-ghost" type="button" onclick="closeOverlay('sendOverlay')">Annuler</button>
+      <button class="btn btn-violet" type="button" id="sendSubmit">🚀 Créer le colis</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Modal : envoi en masse ═══ -->
+<div id="bulkOverlay" class="overlay" data-locked="1">
+  <div class="dialog wide">
+    <h3>🚀 Envoi en masse vers Yalidine</h3>
+    <p class="desc" id="bulkDesc"></p>
+    <div id="bulkParams">
+      <div class="info-box">⚙️ Ces paramètres s'appliquent à <strong>toutes</strong> les commandes. Les commandes <strong>en attente</strong> sont confirmées automatiquement. La valeur déclarée = total des articles.</div>
+      <div class="form-row three">
+        <div class="form-group"><label>Poids (kg)</label><input type="number" id="bulkWeight" min="0" step="0.1"></div>
+        <div class="form-group"><label>Long. (cm)</label><input type="number" id="bulkLength" min="0"></div>
+        <div class="form-group"><label>Larg. (cm)</label><input type="number" id="bulkWidth" min="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Haut. (cm)</label><input type="number" id="bulkHeight" min="0"></div>
+        <div class="form-group" style="justify-content:flex-end;">
+          <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="bulkInsurance"> Assurance</label>
+        </div>
+      </div>
+      <label class="checkbox-row"><input type="checkbox" id="bulkFree"> Livraison gratuite (frais payés par moi)</label>
+      <label class="checkbox-row"><input type="checkbox" id="bulkDownload" checked> Télécharger les bordereaux à la fin</label>
+    </div>
+    <div class="progress-bar-bg" id="bulkBarBg" style="display:none;"><div class="progress-bar" id="bulkBar"></div></div>
+    <div class="status-text" id="bulkStatus"></div>
+    <div class="progress-log" id="bulkLog" style="display:none;"></div>
+    <div class="dialog-btns">
+      <button class="btn btn-ghost" type="button" id="bulkClose">Fermer</button>
+      <button class="btn btn-violet" type="button" id="bulkStart">🚀 Lancer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Page ═══ -->
+<div class="container">
+  <div id="configBanner"></div>
+
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Commandes</h1>
+      <div class="page-sub" id="pageSub">Chargement…</div>
+    </div>
+    <div class="head-actions">
+      <button class="btn btn-ghost" id="btnSync" type="button" title="Mettre à jour le statut de tous les colis en cours">🔄 Synchroniser Yalidine</button>
+      <button class="btn btn-ghost" id="btnReload" type="button">↻ Recharger</button>
+      <button class="btn btn-primary" id="btnNew" type="button">+ Nouvelle commande</button>
+    </div>
+  </div>
+
+  <div class="kpi-grid" id="kpis"></div>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="filters-bar">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="search" id="fSearch" placeholder="Nom, téléphone, tracking, wilaya, produit…">
+    </div>
+    <div class="filter-group"><label>Du</label><input type="date" id="fFrom"></div>
+    <div class="filter-group"><label>Au</label><input type="date" id="fTo"></div>
     <div class="filter-group">
-      <label>Statut</label>
-      <select id="filterStatus" onchange="applyFilters()">
-        <option value="">Tous</option>
-        <option value="pending">En attente</option>
-        <option value="confirmed">Confirmée</option>
-        <option value="shipped">Expédiée</option>
-        <option value="delivered">Livrée</option>
-        <option value="cancelled">Annulée</option>
+      <select id="fType"><option value="">Tous types</option><option value="desk">Stop desk</option><option value="maison">Domicile</option></select>
+    </div>
+    <div class="filter-group"><select id="fWilaya"><option value="">Toutes wilayas</option></select></div>
+    <div class="filter-group">
+      <select id="fSort">
+        <option value="recent">Plus récentes</option>
+        <option value="oldest">Plus anciennes</option>
+        <option value="amount">Montant ↓</option>
+        <option value="yal">Dernier mouvement Yalidine</option>
       </select>
     </div>
-    <button class="btn-reset" onclick="resetFilters()">✕ Reset</button>
+    <button class="btn-reset" id="fReset" type="button">✕ Reset</button>
     <span class="orders-count" id="ordersCount"></span>
   </div>
 
-  <!-- Selection bar (checkboxes) -->
-  <div class="selection-bar" id="selectionBar">
-    <label class="select-all-row">
-      <input type="checkbox" id="selectAllCb" onchange="toggleSelectAll(this.checked)">
-      Tout sélectionner (visible)
-    </label>
-    <span class="selection-bar-label" id="selectionBarLabel">Aucune commande sélectionnée</span>
-    <button class="btn-selection-action" id="btnSelectionAction" onclick="openSelectionYalidine()" disabled>🚀 Confirmer &amp; Envoyer vers Yalidine</button>
-    <button class="btn-selection-clear" id="btnSelectionClear" onclick="clearSelection()" disabled>✕ Désélectionner</button>
+  <div class="action-bar quick-bar" id="quickBar" style="display:none;"></div>
+
+  <div class="action-bar sticky" id="selectionBar">
+    <label class="select-all-row"><input type="checkbox" id="selectAll"> <span id="selectAllLbl">Tout sélectionner</span></label>
+    <span class="lbl" id="selLabel">Aucune commande sélectionnée</span>
+    <button class="btn-bar sage" data-bulk="confirm" disabled>✓ Confirmer</button>
+    <button class="btn-bar violet" data-bulk="send" disabled>🚀 Envoyer à Yalidine</button>
+    <button class="btn-bar" data-bulk="sync" disabled>🔄 Actualiser</button>
+    <button class="btn-bar" data-bulk="labels" disabled>🖨 Bordereaux</button>
+    <button class="btn-bar" data-bulk="cancel" disabled>✕ Annuler</button>
+    <button class="btn-bar" data-bulk="clear" disabled>Désélectionner</button>
   </div>
 
-  <!-- Bulk bar -->
-  <div class="bulk-bar" id="bulkBar" style="display:none;">
-    <span class="bulk-bar-label" id="bulkBarLabel">Actions groupées</span>
-    <button class="btn-bulk btn-bulk-confirm"  id="btnBulkConfirm"  onclick="openBulkConfirm()">✓ Confirmer les commandes en attente</button>
-    <button class="btn-bulk btn-bulk-yalidine" id="btnBulkYalidine" onclick="openBulkYalidine()">🚀 Créer tous les bordereaux</button>
-  </div>
-
-  <!-- Orders list -->
-  <div id="ordersList">
-    <div class="loading"><div class="spinner"></div> Chargement...</div>
-  </div>
+  <div id="ordersList"><div class="loading"><div class="spinner"></div> Chargement…</div></div>
+  <div class="more-wrap" id="moreWrap"></div>
 </div>
 
+<script src="admin-common.js"></script>
 <script>
-// ── Config ──────────────────────────────────────────────────────────────────
-const API_URL = (() => {
-  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    return 'http://localhost:3000';
-  return '';
-})();
+renderNav('orders.html');
 
-const token = localStorage.getItem('nidly_admin_token');
-if (!token) window.location.href = 'login.html';
-
+// ── État ──────────────────────────────────────────────────────────────────────
 let allOrders = [];
-let pendingDeleteId = null;
-let pendingYalOrderId = null;
-let yalidineConfigured = false;
-let selectedOrderIds = new Set(); // ids des commandes cochées via checkbox
+let filtered = [];
+let selected = new Set();
+let tab = 'all';
+let shown = 40;
+const PAGE = 40;
+let lastLoadedAt = null;
+let lastHash = '';
+let catalog = [];
+let yalConfigured = false;
 
-// ── Toast ────────────────────────────────────────────────────────────────────
-function showToast(msg, duration = 2800) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), duration);
+const TABS = [
+  ['all', 'Toutes', () => true],
+  ['pending', 'En attente', o => o.status === 'pending'],
+  ['confirmed', 'À envoyer', o => o.status === 'confirmed' && !o.yalidine_tracking],
+  ['shipped', 'Expédiées', o => o.status === 'shipped'],
+  ['problem', '⚠️ À surveiller', o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'problem' && !['delivered', 'returned', 'cancelled'].includes(o.status)],
+  ['delivered', 'Livrées', o => o.status === 'delivered'],
+  ['returned', 'Retours', o => o.status === 'returned' || (o.status === 'shipped' && yalGroup(o.yalidine_status) === 'returned')],
+  ['cancelled', 'Annulées', o => o.status === 'cancelled']
+];
+const tabFn = id => (TABS.find(t => t[0] === id) || TABS[0])[2];
+
+// ── Chargement ────────────────────────────────────────────────────────────────
+async function loadOrders({ silent = false } = {}) {
+  const list = document.getElementById('ordersList');
+  if (!silent) list.innerHTML = '<div class="loading"><div class="spinner"></div> Chargement…</div>';
+  try {
+    const data = await api('/api/orders?limit=1000');
+    const hash = JSON.stringify(data);
+    lastLoadedAt = new Date();
+    if (silent && hash === lastHash) { updatePageSub(); return; }
+    lastHash = hash;
+    allOrders = Array.isArray(data) ? data : [];
+    fillWilayaFilter();
+    render();
+  } catch (err) {
+    if (!silent) list.innerHTML = `<div class="empty-state">Impossible de charger les commandes : ${esc(err.message)}</div>`;
+  }
 }
 
-// ── Overlays ─────────────────────────────────────────────────────────────────
-function closeOverlay(id) {
-  document.getElementById(id).classList.remove('active');
+function replaceOrder(o) {
+  if (!o || !o.id) return;
+  const i = allOrders.findIndex(x => String(x.id) === String(o.id));
+  if (i >= 0) allOrders[i] = { ...allOrders[i], ...o };
+  else allOrders.unshift(o);
+  render();
 }
-document.querySelectorAll('.overlay').forEach(el => {
-  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('active'); });
-});
 
-// ── Copy ─────────────────────────────────────────────────────────────────────
-function copyText(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
-    if (btn) {
-      const orig = btn.textContent;
-      btn.textContent = '✓ Copié';
-      btn.classList.add('copied');
-      setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1800);
-    }
-    showToast('Copié !');
+function updatePageSub() {
+  const parts = [];
+  if (lastLoadedAt) parts.push(`Mis à jour ${timeAgo(lastLoadedAt)}`);
+  if (CONFIG?.sync?.lastRun) {
+    const s = CONFIG.sync;
+    parts.push(`Dernière synchro Yalidine ${timeAgo(s.lastRun)}${s.lastSource ? ` (${s.lastSource})` : ''}`);
+  }
+  if (CONFIG?.auto_sync_minutes) parts.push(`synchro auto toutes les ${CONFIG.auto_sync_minutes} min`);
+  document.getElementById('pageSub').textContent = parts.join(' · ');
+}
+
+// ── Filtres ───────────────────────────────────────────────────────────────────
+function fillWilayaFilter() {
+  const sel = document.getElementById('fWilaya');
+  const cur = sel.value;
+  const names = [...new Set(allOrders.map(o => o.wilaya_name).filter(Boolean))].sort((a, b) => frCollator.compare(a, b));
+  sel.innerHTML = '<option value="">Toutes wilayas</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (names.includes(cur)) sel.value = cur;
+}
+
+function matchesSearch(o, term) {
+  if (!term) return true;
+  const c = o.customer || {};
+  const t = normTxt(term);
+  const hay = normTxt([c.name, c.address, o.wilaya_name, o.commune_name, o.stopdesk_name, o.yalidine_tracking, o.yalidine_status, o.id, o.notes,
+    ...(o.items || []).map(i => i.name)].join(' | '));
+  if (hay.includes(t)) return true;
+  const digits = term.replace(/\D/g, '');
+  if (digits.length >= 4) {
+    const pd = String(c.phone || '').replace(/\D/g, '');
+    const d2 = digits.replace(/^0+/, '').replace(/^213/, '');
+    if (pd.includes(digits) || (d2 && pd.includes(d2))) return true;
+  }
+  return false;
+}
+
+function computeFiltered() {
+  const term = document.getElementById('fSearch').value.trim();
+  const from = document.getElementById('fFrom').value;
+  const to = document.getElementById('fTo').value;
+  const type = document.getElementById('fType').value;
+  const wilaya = document.getElementById('fWilaya').value;
+  const sort = document.getElementById('fSort').value;
+  const fromD = from ? new Date(from + 'T00:00:00') : null;
+  const toD = to ? new Date(to + 'T23:59:59') : null;
+  const base = allOrders.filter(o => {
+    const d = new Date(o.createdAt);
+    if (fromD && d < fromD) return false;
+    if (toD && d > toD) return false;
+    if (type && (o.shipping_type === 'maison' ? 'maison' : 'desk') !== type) return false;
+    if (wilaya && o.wilaya_name !== wilaya) return false;
+    return matchesSearch(o, term);
   });
+  const fn = tabFn(tab);
+  let list = base.filter(fn);
+  const tval = o => new Date(o.createdAt).getTime() || 0;
+  if (sort === 'recent') list.sort((a, b) => tval(b) - tval(a));
+  else if (sort === 'oldest') list.sort((a, b) => tval(a) - tval(b));
+  else if (sort === 'amount') list.sort((a, b) => (b.total_amount || 0) - (a.total_amount || 0));
+  else if (sort === 'yal') list.sort((a, b) => (new Date(b.yalidine_status_date || 0) - new Date(a.yalidine_status_date || 0)) || tval(b) - tval(a));
+  return { base, list, term };
 }
 
-function normalizePhone(phone) {
-  if (!phone) return '';
-  return phone.trim().replace(/\s+/g, '');
+// ── Rendu ─────────────────────────────────────────────────────────────────────
+function render() {
+  const { base, list, term } = computeFiltered();
+  filtered = list;
+  renderKpis();
+  renderTabs(base);
+  renderQuickBar();
+
+  document.getElementById('ordersCount').textContent =
+    list.length === allOrders.length ? `${allOrders.length} commande(s)` : `${list.length} / ${allOrders.length} commande(s)`;
+
+  const el = document.getElementById('ordersList');
+  const more = document.getElementById('moreWrap');
+  if (!allOrders.length) {
+    el.innerHTML = '<div class="empty-state">Aucune commande pour le moment.</div>';
+    more.innerHTML = '';
+  } else if (!list.length) {
+    el.innerHTML = '<div class="empty-state">Aucune commande pour ces filtres.</div>';
+    more.innerHTML = '';
+  } else {
+    el.innerHTML = list.slice(0, shown).map(o => renderOrder(o, term)).join('');
+    const rest = list.length - shown;
+    more.innerHTML = rest > 0 ? `<button class="btn btn-ghost" id="btnMore">Afficher plus (${rest} restante${rest > 1 ? 's' : ''})</button>` : '';
+  }
+  updateSelectionBar();
+  updatePageSub();
 }
 
-function copyAllInfo(order) {
-  const c = order.customer || {};
-  const phone = normalizePhone(c.phone);
-  const wilaya  = order.wilaya_name  || `Wilaya #${order.wilaya_id}` || '—';
-  const commune = order.commune_name || `Commune #${order.commune_id}` || '—';
-  const items = (order.items || []).map(i => `- ${i.name} x${i.qty} = ${i.price * i.qty} DA`).join('\n');
-  const total = order.total_amount-order.shipping_price || '—';
-  const shipping = order.shipping_type === 'maison' ? 'À domicile' : 'Stop desk';
-  const text =
-`Commande #${order.id.slice(0,8).toUpperCase()}
-Client : ${c.name || '—'}
-Tél    : ${phone || '—'}
-Adresse: ${c.address || '—'}, ${commune}, ${wilaya}
-Livraison : ${shipping} — ${order.shipping_price || 0} DA
-Articles :
-${items}
-Total : ${total} DA${order.yalidine_tracking ? '\nTracking : ' + order.yalidine_tracking : ''}`;
-  copyText(text);
+function renderKpis() {
+  const o = allOrders;
+  const today = new Date().toDateString();
+  const count = f => o.filter(f).length;
+  const delivered = count(x => x.status === 'delivered');
+  const returned = count(tabFn('returned'));
+  const rate = delivered + returned ? Math.round(delivered / (delivered + returned) * 100) : null;
+  const k = [
+    ['all', 'Commandes', o.length, `${count(x => new Date(x.createdAt).toDateString() === today)} aujourd'hui`, '#C47B6B'],
+    ['pending', 'En attente', count(tabFn('pending')), 'à confirmer', STATUS_META.pending.color],
+    ['confirmed', 'À envoyer', count(tabFn('confirmed')), 'confirmées sans colis', STATUS_META.confirmed.color],
+    ['shipped', 'En livraison', count(tabFn('shipped')), `${count(tabFn('problem'))} à surveiller`, STATUS_META.shipped.color],
+    ['delivered', 'Livrées', delivered, rate !== null ? `taux de livraison ${rate}%` : '—', STATUS_META.delivered.color],
+    ['returned', 'Retours', returned, `${fmtDA(o.filter(tabFn('returned')).reduce((s, x) => s + (x.total_amount || 0), 0))} perdus`, STATUS_META.returned.color]
+  ];
+  document.getElementById('kpis').innerHTML = k.map(([id, label, v, sub, color]) =>
+    `<button class="kpi${tab === id ? ' active' : ''}" style="--kc:${color}" data-tab="${id}">
+      <div class="kpi-label">${esc(label)}</div><div class="kpi-value">${v}</div><div class="kpi-sub">${esc(sub)}</div>
+    </button>`).join('');
 }
 
-// ── Status helpers ────────────────────────────────────────────────────────────
-function statusClass(s) {
-  return { pending:'badge-pending', confirmed:'badge-confirmed', shipped:'badge-shipped', delivered:'badge-delivered', cancelled:'badge-cancelled' }[s] || 'badge-pending';
-}
-function statusLabel(s) {
-  return { pending:'En attente', confirmed:'Confirmée', shipped:'Expédiée', delivered:'Livrée', cancelled:'Annulée' }[s] || s;
+function renderTabs(base) {
+  document.getElementById('tabs').innerHTML = TABS.map(([id, label, fn]) =>
+    `<button class="tab${tab === id ? ' active' : ''}" data-tab="${id}">${esc(label)} <span class="count">${base.filter(fn).length}</span></button>`).join('');
 }
 
-// ── Highlight search ──────────────────────────────────────────────────────────
-function hl(text, term) {
-  if (!term || !text) return text || '';
-  const esc = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return String(text).replace(new RegExp(`(${esc})`, 'gi'), '<mark style="background:#FFE082;border-radius:2px;">$1</mark>');
+function renderQuickBar() {
+  const pending = allOrders.filter(tabFn('pending'));
+  const toSend = allOrders.filter(tabFn('confirmed'));
+  const bar = document.getElementById('quickBar');
+  if (!pending.length && !toSend.length) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span class="lbl">⚡ Actions rapides : ${pending.length} en attente · ${toSend.length} confirmée(s) sans bordereau</span>
+    ${pending.length ? `<button class="btn-bar" data-quick="confirm">✓ Confirmer les ${pending.length} en attente</button>` : ''}
+    ${toSend.length ? `<button class="btn-bar violet" data-quick="send" ${yalConfigured ? '' : 'disabled title="Yalidine non configuré"'}>🚀 Créer les ${toSend.length} bordereaux</button>` : ''}`;
 }
 
-// ── Render order card ─────────────────────────────────────────────────────────
-function renderOrder(order, searchTerm = '') {
-  const c = order.customer || {};
-  const phone   = normalizePhone(c.phone);
-  const wilaya  = order.wilaya_name  || (order.wilaya_id  ? `Wilaya #${order.wilaya_id}`  : '—');
-  const commune = order.commune_name || (order.commune_id ? `Commune #${order.commune_id}` : '—');
-  const adresse = [c.address, commune, wilaya].filter(Boolean).join(', ');
-  const shippingLabel = order.shipping_type === 'maison' ? '🏠 À domicile' : '📦 Stop desk';
-  const subtotal = (order.items || []).reduce((s, i) => s + i.price * i.qty, 0);
-  const total = order.total_amount || (subtotal + (order.shipping_price || 0));
+function renderOrder(o, term) {
+  const c = o.customer || {};
+  const phone = String(c.phone || '').replace(/\s+/g, '');
+  const isDesk = o.shipping_type !== 'maison';
+  const wilaya = o.wilaya_name || (o.wilaya_id ? `Wilaya #${o.wilaya_id}` : '—');
+  const commune = o.commune_name || (o.commune_id ? `Commune #${o.commune_id}` : '—');
+  const place = isDesk ? (o.stopdesk_name || c.address || '') : (c.address || '');
+  const fullAddr = [place, o.commune_name, o.wilaya_name].filter(Boolean).join(', ');
+  const items = o.items || [];
+  const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const total = o.total_amount ?? subtotal + (o.shipping_price || 0);
+  const tracked = !!o.yalidine_tracking;
+  const g = tracked ? yalGroup(o.yalidine_status) : null;
 
-  const itemsHtml = (order.items || []).map(i =>
-    `<div class="item-row"><span>${i.name} <small style="opacity:.6;">×${i.qty}</small></span><span>${(i.price * i.qty).toLocaleString('fr-FR')} DA</span></div>`
-  ).join('');
+  const itemsHtml = items.map(i =>
+    `<div class="item-row"><span>${hl(i.name, term)} <small style="opacity:.6;">×${esc(i.qty)}</small></span><span>${fmtDA((i.price || 0) * (i.qty || 0))}</span></div>`).join('');
 
-  const notesHtml = order.notes ? `<div class="notes-block">📝 ${order.notes}</div>` : '';
-
-  // Yalidine section
-  let yalSection = '';
-  if (order.yalidine_tracking) {
-    yalSection = `
+  let yal = '';
+  if (tracked) {
+    const info = o.yalidine_info || {};
+    const pos = [info.current_center, info.current_commune, info.current_wilaya].filter(Boolean).join(' · ');
+    yal = `
       <div class="yalidine-section">
-        <div class="yal-title">📦 Yalidine</div>
-        <div class="yal-tracking">${order.yalidine_tracking}</div>
-        ${order.yalidine_status ? `<div class="yal-status">Statut : ${order.yalidine_status}</div>` : ''}
-        <div style="margin-top:.6rem;display:flex;gap:.4rem;flex-wrap:wrap;">
-          ${order.yalidine_label ? `<button class="btn-xs btn-xs-copy" onclick="downloadYalidineLabel('${order.yalidine_label}','bordereau-${order.yalidine_tracking}.pdf')">🖨 Télécharger bordereau</button>` : ''}
-          <button class="btn-xs btn-xs-copy" onclick="copyText('${order.yalidine_tracking}', this)">📋 Copier tracking</button>
-          <button class="btn-xs btn-xs-copy" onclick="refreshYalidineStatus('${order.id}', this)">🔄 Rafraîchir statut</button>
+        <div class="yal-head"><span class="yal-title">📦 Yalidine</span><span class="yal-tracking">${hl(o.yalidine_tracking, term)}</span>${yalPill(o.yalidine_status)}</div>
+        <div class="yal-meta">
+          ${o.yalidine_status_date ? `Depuis le ${esc(fmtDateTime(o.yalidine_status_date))}` : ''}
+          ${o.yalidine_status_reason ? `<br><span class="reason">Motif : ${esc(o.yalidine_status_reason)}</span>` : ''}
+          ${pos ? `<br>📍 Position : ${esc(pos)}` : ''}
+          ${info.delivery_fee != null ? `<br>Frais Yalidine : ${esc(fmtDA(info.delivery_fee))}` : ''}${info.payment_status ? ` · Paiement : ${esc(paymentLabel(info.payment_status))}` : ''}
+          ${o.yalidine_synced_at ? `<br><small style="opacity:.75;">Synchronisé ${esc(timeAgo(o.yalidine_synced_at))}</small>` : ''}
+        </div>
+        <div class="yal-btns">
+          ${o.yalidine_label ? '<button class="btn-xs btn-xs-violet" data-action="label">🖨 Bordereau</button>' : ''}
+          <button class="btn-xs btn-xs-violet" data-action="copy" data-copy="${esc(o.yalidine_tracking)}">📋 Tracking</button>
+          <button class="btn-xs btn-xs-violet" data-action="refresh-yal" ${yalConfigured ? '' : 'disabled'}>🔄 Actualiser</button>
+          <button class="btn-xs btn-xs-violet" data-action="details">🔍 Détails & historique</button>
+          ${g === 'preparation' ? '<button class="btn-xs btn-xs-danger" data-action="delete-parcel">🗑 Supprimer le colis</button>' : ''}
         </div>
       </div>`;
   }
 
-  // Action buttons
   let actions = '';
-  if (order.status === 'pending')   actions += `<button class="btn-action btn-confirm" onclick="updateStatus('${order.id}','confirmed')">✓ Confirmer</button>`;
-  if (order.status === 'confirmed') actions += `<button class="btn-action btn-ship" onclick="updateStatus('${order.id}','shipped')">🚚 Expédiée</button>`;
-  if (order.status === 'shipped')   actions += `<button class="btn-action btn-deliver" onclick="updateStatus('${order.id}','delivered')">✅ Livrée</button>`;
-  if (order.status !== 'cancelled' && order.status !== 'delivered') {
-    actions += `<button class="btn-action btn-cancel" onclick="updateStatus('${order.id}','cancelled')">✕ Annuler</button>`;
+  if (o.status === 'pending') actions += '<button class="btn-action btn-confirm" data-action="status" data-status="confirmed">✓ Confirmer</button>';
+  if (!tracked && ['pending', 'confirmed'].includes(o.status)) {
+    actions += `<button class="btn-action btn-yalidine" data-action="send-yal" ${yalConfigured ? '' : 'disabled title="Yalidine non configuré"'}>📦 Envoyer à Yalidine</button>`;
   }
-
-  // Yalidine button
-  if (!order.yalidine_tracking && order.status !== 'cancelled' && order.status !== 'pending') {
-    const ydisabled = !yalidineConfigured ? 'disabled title="Yalidine non configuré"' : '';
-    actions += `<button class="btn-action btn-yalidine" ${ydisabled} onclick="openYalidineModal('${order.id}')">📦 Envoyer Yalidine</button>`;
+  if (o.status === 'confirmed' && !tracked) actions += '<button class="btn-action btn-ship" data-action="status" data-status="shipped" title="Expédiée sans passer par Yalidine">🚚 Expédiée (manuel)</button>';
+  if (o.status === 'shipped') {
+    actions += '<button class="btn-action btn-deliver" data-action="status" data-status="delivered">✅ Livrée</button>';
+    actions += '<button class="btn-action btn-return" data-action="status" data-status="returned">↩ Retour</button>';
   }
-
-  const orderJsonSafe = JSON.stringify(order).replace(/\\/g, '\\\\').replace(/"/g, '&quot;');
+  if (['pending', 'confirmed', 'shipped'].includes(o.status)) actions += '<button class="btn-action btn-cancel" data-action="status" data-status="cancelled">✕ Annuler</button>';
+  if (['delivered', 'returned', 'cancelled'].includes(o.status)) {
+    actions += `<button class="btn-action btn-cancel" data-action="status" data-status="${tracked ? 'shipped' : 'confirmed'}">↺ Réouvrir</button>`;
+  }
+  actions += '<button class="btn-action btn-edit" data-action="edit">✏️ Modifier</button>';
 
   return `
-    <div class="order-card" data-id="${order.id}" data-status="${order.status}">
+    <article class="order-card${selected.has(String(o.id)) ? ' selected' : ''}" data-id="${esc(o.id)}" data-status="${esc(o.status)}">
       <div class="order-header">
         <div class="order-select-wrap">
-          <input type="checkbox" class="order-select-cb" data-id="${order.id}"
-            onchange="toggleOrderSelect('${order.id}', this.checked)"
-            ${selectedOrderIds.has(order.id) ? 'checked' : ''}
-            ${(order.status === 'cancelled' || order.yalidine_tracking) ? 'disabled title="Rien à faire pour cette commande"' : ''}>
-          <div class="order-id-block">
-            <div class="oid">#${order.id.slice(0,8).toUpperCase()}</div>
-            <div class="odate">${new Date(order.createdAt).toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})}</div>
-          </div>
+          <input type="checkbox" class="order-select-cb" ${selected.has(String(o.id)) ? 'checked' : ''} aria-label="Sélectionner">
+          <div><div class="oid">#${hl(shortId(o.id), term)}</div><div class="odate">${esc(fmtDateTime(o.createdAt))}</div></div>
         </div>
         <div class="order-badges">
-          <span class="badge ${statusClass(order.status)}">${statusLabel(order.status)}</span>
-          ${order.yalidine_tracking ? `<span class="badge badge-yalidine">Yalidine ✓</span>` : ''}
-          <button class="btn-xs btn-xs-copy" onclick='copyAllInfo(${orderJsonSafe})'>📋 Tout copier</button>
+          ${statusBadge(o.status)}
+          <button class="btn-xs btn-xs-wa" data-action="wa-menu">${WA_ICON} WhatsApp ▾</button>
+          <button class="btn-xs btn-xs-copy" data-action="copy-all">📋 Tout copier</button>
         </div>
       </div>
-
       <div class="order-grid">
-        <!-- Client -->
         <div class="info-block">
           <div class="label">👤 Client</div>
           <div class="value">
-            <span><strong>${hl(c.name || '—', searchTerm)}</strong></span>
-            <span>📞 ${hl(phone || '—', searchTerm)}</span>
-            <span style="font-size:.83rem;color:var(--bark);">📍 ${adresse}</span>
+            <span><strong>${hl(c.name || '—', term)}</strong></span>
+            <span>📞 ${hl(phone || '—', term)}</span>
+            ${fullAddr ? `<span style="font-size:.82rem;color:var(--bark);">📍 ${hl(fullAddr, term)}</span>` : ''}
           </div>
           <div class="copy-row">
-            ${phone ? `<a class="btn-xs btn-xs-call" href="tel:${phone}">📞 Appeler</a>` : ''}
-            ${phone ? `<button class="btn-xs btn-xs-copy" onclick="copyText('${phone}', this)">Copier n°</button>` : ''}
-            ${c.name ? `<button class="btn-xs btn-xs-copy" onclick="copyText('${(c.name || '').replace(/'/g,"\\'")}', this)">Copier nom</button>` : ''}
-            <button class="btn-xs btn-xs-copy" onclick="copyText('${adresse.replace(/'/g,"\\'")}', this)">Copier adresse</button>
+            ${phone ? `<a class="btn-xs btn-xs-call" href="tel:${esc(phone)}">📞 Appeler</a>` : ''}
+            ${phone ? `<button class="btn-xs btn-xs-copy" data-action="copy" data-copy="${esc(phone)}">Copier n°</button>` : ''}
+            ${c.name ? `<button class="btn-xs btn-xs-copy" data-action="copy" data-copy="${esc(c.name)}">Copier nom</button>` : ''}
+            ${fullAddr ? `<button class="btn-xs btn-xs-copy" data-action="copy" data-copy="${esc(fullAddr)}">Copier adresse</button>` : ''}
           </div>
         </div>
-
-        <!-- Livraison -->
         <div class="info-block">
           <div class="label">🚚 Livraison</div>
           <div class="value">
-            <span>${shippingLabel}</span>
-            <span>Frais : <strong>${order.shipping_price ? order.shipping_price.toLocaleString('fr-FR') + ' DA' : '—'}</strong></span>
-            <span>Wilaya : ${wilaya}</span>
-            <span>Commune : ${commune}</span>
-          </div>
-          <div class="copy-row">
-            <button class="btn-xs btn-xs-copy" onclick="copyText('${wilaya}', this)">Copier wilaya</button>
-            <button class="btn-xs btn-xs-copy" onclick="copyText('${commune}', this)">Copier commune</button>
+            <span>${isDesk ? '📦 Stop desk' : '🏠 À domicile'}${isDesk && o.stopdesk_name ? ` — ${hl(o.stopdesk_name, term)}` : ''}</span>
+            <span>Wilaya : ${hl(wilaya, term)}</span>
+            <span>Commune : ${hl(commune, term)}</span>
+            <span>Frais : <strong>${o.shipping_price ? esc(fmtDA(o.shipping_price)) : 'Gratuit'}</strong></span>
           </div>
         </div>
-
-        <!-- Articles -->
-        <div class="info-block" style="grid-column: 1 / -1;">
+        <div class="info-block" style="grid-column:1 / -1;">
           <div class="label">🛍 Articles</div>
-          <div class="value items-list">${itemsHtml}</div>
+          <div class="value items-list">${itemsHtml || '<span>—</span>'}</div>
           <div class="total-row">
-            <span class="total-amount">${total.toLocaleString('fr-FR')} DA</span>
-            <span class="ship-badge">${shippingLabel} · ${order.shipping_price ? order.shipping_price.toLocaleString('fr-FR') + ' DA' : 'Gratuit'}${order.stopdesk_name ? ' — ' + order.stopdesk_name : ''}</span>
+            <span class="total-amount">${esc(fmtDA(total))}</span>
+            <span class="ship-badge">Articles ${esc(fmtDA(subtotal))} + livraison ${esc(fmtDA(o.shipping_price || 0))}</span>
           </div>
         </div>
       </div>
-
-      ${notesHtml}
-      ${yalSection}
-
+      ${o.notes ? `<div class="notes-block">📝 ${esc(o.notes)}</div>` : ''}
+      ${yal}
       <div class="order-actions">
         ${actions}
-        <button class="btn-delete-order" onclick="promptDelete('${order.id}')">🗑 Supprimer</button>
+        <button class="btn-delete-order" data-action="delete">🗑 Supprimer</button>
       </div>
-    </div>`;
+    </article>`;
 }
 
-// ── Delete flow ───────────────────────────────────────────────────────────────
-function promptDelete(orderId) {
-  pendingDeleteId = orderId;
-  document.getElementById('deleteOverlay').classList.add('active');
-  document.getElementById('confirmDeleteBtn').onclick = confirmDelete;
-}
-async function confirmDelete() {
-  if (!pendingDeleteId) return;
-  closeOverlay('deleteOverlay');
-  try {
-    const res = await fetch(`${API_URL}/api/orders/${pendingDeleteId}`, {
-      method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` }
-    });
-    if (res.ok) { showToast('Commande supprimée'); loadOrders(); }
-    else showToast('Erreur lors de la suppression');
-  } catch { showToast('Erreur réseau'); }
-}
-
-// ── Status update ─────────────────────────────────────────────────────────────
-async function updateStatus(orderId, status) {
-  try {
-    const res = await fetch(`${API_URL}/api/orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ status })
-    });
-    if (res.ok) { showToast(`Statut mis à jour : ${statusLabel(status)}`); loadOrders(); }
-    else showToast('Erreur mise à jour statut');
-  } catch { showToast('Erreur réseau'); }
-}
-
-// ── Yalidine modal ────────────────────────────────────────────────────────────
-async function openYalidineModal(orderId) {
-  const order = allOrders.find(o => o.id === orderId);
-  if (!order) return;
-  pendingYalOrderId = orderId;
-  const c = order.customer || {};
-  const wilaya  = order.wilaya_name  || '';
-  const commune = order.commune_name || '';
-  const isDesk  = order.shipping_type !== 'maison';
-
-  document.getElementById('yalOrderInfo').textContent = `Commande #${orderId.slice(0,8).toUpperCase()} — ${c.name || ''}`;
-  document.getElementById('yalInfoBlock').innerHTML = `
-    <strong>Client :</strong> ${c.name || '—'}<br>
-    <strong>Téléphone :</strong> ${normalizePhone(c.phone) || '—'}<br>
-    <strong>Adresse :</strong> ${c.address || '—'}<br>
-    <strong>Wilaya :</strong> ${wilaya || '—'} &nbsp; <strong>Commune :</strong> ${commune || '—'}<br>
-    <strong>Total (prix COD) :</strong> ${(order.total_amount-order.shipping_price || 0).toLocaleString('fr-FR')} DA<br>
-    ${order.stopdesk_name ? `<strong>Bureau choisi par client :</strong> ${order.stopdesk_name} (ID: ${order.stopdesk_id})` : ''}
-  `;
-  document.getElementById('yalWilayaName').value    = wilaya;
-  document.getElementById('yalCommuneName').value   = commune;
-  document.getElementById('yalDeclaredValue').value = order.total_amount-order.shipping_price || 0;
-  document.getElementById('yalIsStopdesk').value    = isDesk ? 'desk' : 'maison';
-  document.getElementById('yalFreeshipping').checked = false;
-  toggleStopdeskField();
-
-  // Charger les bureaux pour cette wilaya automatiquement
-  if (isDesk && order.wilaya_id) {
-    await loadBureauxAdmin(order.wilaya_id, order.stopdesk_id);
-  }
-
-  document.getElementById('yalOverlay').classList.add('active');
-}
-
-async function loadBureauxAdmin(wilayaId, preselectId = null) {
-  const sel = document.getElementById('yalStopdeskSelect');
-  if (!sel) return;
-  sel.innerHTML = '<option value="">Chargement bureaux…</option>';
-  sel.disabled = true;
-  try {
-    const res = await fetch(`${API_URL}/api/yalidine/centers?wilaya_id=${wilayaId}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const data = await res.json();
-    const centers = data?.data || [];
-    if (!centers.length) {
-      sel.innerHTML = '<option value="">Aucun bureau dans cette wilaya</option>';
-    } else {
-      sel.innerHTML = '<option value="">— Choisir le bureau —</option>' +
-        centers.map(c =>
-          `<option value="${c.center_id}" ${preselectId && c.center_id == preselectId ? 'selected' : ''}>${c.name} — ${c.commune_name}</option>`
-        ).join('');
-    }
-  } catch {
-    sel.innerHTML = '<option value="">Erreur chargement</option>';
-  }
-  sel.disabled = false;
-}
-
-function toggleStopdeskField() {
-  const val = document.getElementById('yalIsStopdesk').value;
-  document.getElementById('yalStopdeskGroup').style.opacity = val === 'desk' ? '1' : '0.4';
-  if (val === 'desk' && pendingYalOrderId) {
-    const order = allOrders.find(o => o.id === pendingYalOrderId);
-    if (order?.wilaya_id) loadBureauxAdmin(order.wilaya_id, order.stopdesk_id);
-  }
-}
-
-async function sendToYalidine() {
-  if (!pendingYalOrderId) return;
-  const btn = document.getElementById('yalSendBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ Envoi...';
-
-  const isStopdesk  = document.getElementById('yalIsStopdesk').value === 'desk';
-  const stopdeskSel = document.getElementById('yalStopdeskSelect');
-  const stopdeskId  = stopdeskSel?.value ? parseInt(stopdeskSel.value) : null;
-
-  if (isStopdesk && !stopdeskId) {
-    showToast('⚠️ Veuillez choisir un bureau stop desk');
-    btn.disabled = false; btn.textContent = '🚀 Créer le colis';
-    return;
-  }
-
-  const payload = {
-    to_wilaya_name:   document.getElementById('yalWilayaName').value.trim(),
-    to_commune_name:  document.getElementById('yalCommuneName').value.trim(),
-    is_stopdesk:      isStopdesk,
-    stopdesk_id:      isStopdesk ? stopdeskId : null,
-    weight:           parseFloat(document.getElementById('yalWeight').value) || 0,
-    declared_value:   parseFloat(document.getElementById('yalDeclaredValue').value) || 0,
-    length:           parseFloat(document.getElementById('yalLength').value) || 0,
-    width:            parseFloat(document.getElementById('yalWidth').value) || 0,
-    height:           parseFloat(document.getElementById('yalHeight').value) || 0,
-    freeshipping:     document.getElementById('yalFreeshipping').checked
+// ── Sélection ─────────────────────────────────────────────────────────────────
+function selectedOrders() { return allOrders.filter(o => selected.has(String(o.id))); }
+function updateSelectionBar() {
+  const valid = new Set(allOrders.map(o => String(o.id)));
+  [...selected].forEach(id => { if (!valid.has(id)) selected.delete(id); });
+  const sel = selectedOrders();
+  const n = sel.length;
+  document.getElementById('selLabel').textContent = n ? `${n} commande${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}` : 'Aucune commande sélectionnée';
+  const counts = {
+    confirm: sel.filter(o => o.status === 'pending').length,
+    send: sel.filter(o => !o.yalidine_tracking && ['pending', 'confirmed'].includes(o.status)).length,
+    sync: sel.filter(o => o.yalidine_tracking).length,
+    labels: sel.filter(o => o.yalidine_label).length,
+    cancel: sel.filter(o => ['pending', 'confirmed'].includes(o.status)).length,
+    clear: n
   };
+  document.querySelectorAll('#selectionBar [data-bulk]').forEach(b => {
+    const k = b.dataset.bulk;
+    b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured);
+    const base = b.textContent.replace(/\s*\(\d+\)$/, '');
+    b.textContent = counts[k] && k !== 'clear' ? `${base} (${counts[k]})` : base;
+  });
+  const all = document.getElementById('selectAll');
+  const ids = filtered.map(o => String(o.id));
+  const allSel = ids.length && ids.every(id => selected.has(id));
+  all.checked = !!allSel;
+  all.indeterminate = !allSel && ids.some(id => selected.has(id));
+  document.getElementById('selectAllLbl').textContent = `Tout sélectionner (${ids.length})`;
+}
 
-  if (!payload.to_wilaya_name || !payload.to_commune_name) {
-    showToast('⚠️ Wilaya et commune requis');
-    btn.disabled = false; btn.textContent = '🚀 Créer le colis';
-    return;
+// ── Actions unitaires ─────────────────────────────────────────────────────────
+async function changeStatus(o, status, btn) {
+  if (status === 'cancelled' && o.yalidine_tracking) {
+    const ok = await confirmDialog({ title: 'Annuler la commande ?', text: `Le colis ${o.yalidine_tracking} existe chez Yalidine. Annuler ici ne supprime PAS le colis chez Yalidine (utilise « Supprimer le colis » s'il est encore en préparation).`, okLabel: 'Annuler quand même', danger: true });
+    if (!ok) return;
   }
-
+  if (btn) btn.disabled = true;
   try {
-    const res = await fetch(`${API_URL}/api/orders/${pendingYalOrderId}/yalidine`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (res.ok && data.success) {
-      showToast(`✅ Colis créé ! Tracking : ${data.tracking}`, 4000);
-      if (data.label) downloadYalidineLabel(data.label, `bordereau-${data.tracking}.pdf`);
-      closeOverlay('yalOverlay');
-      loadOrders();
-    } else {
-      showToast(`❌ ${data.message || 'Erreur Yalidine'}`, 4000);
+    const updated = await api(`/api/orders/${encodeURIComponent(o.id)}/status`, { method: 'PATCH', body: { status } });
+    replaceOrder(updated);
+    showToast(`Statut : ${statusLabel(status)}`);
+  } catch (err) { showToast('❌ ' + err.message); if (btn) btn.disabled = false; }
+}
+
+async function deleteOrder(o) {
+  const ok = await confirmDialog({
+    title: 'Supprimer la commande ?',
+    text: `Commande #${shortId(o.id)} de ${o.customer?.name || '—'}. Action irréversible.${o.yalidine_tracking ? ` Le colis ${o.yalidine_tracking} restera chez Yalidine.` : ''}`,
+    okLabel: 'Supprimer', danger: true
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/orders/${encodeURIComponent(o.id)}`, { method: 'DELETE' });
+    allOrders = allOrders.filter(x => x.id !== o.id);
+    selected.delete(String(o.id));
+    render();
+    showToast('Commande supprimée');
+  } catch (err) { showToast('❌ ' + err.message); }
+}
+
+async function refreshOne(o, btn) {
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳…';
+  try {
+    const data = await api(`/api/orders/${encodeURIComponent(o.id)}/yalidine/status`);
+    replaceOrder(data.order);
+    showToast(`📦 ${data.tracking} : ${data.last_status || '—'}`);
+  } catch (err) { showToast('❌ ' + err.message, 4000); btn.disabled = false; btn.textContent = orig; }
+}
+
+async function deleteParcel(o) {
+  const ok = await confirmDialog({
+    title: 'Supprimer le colis Yalidine ?',
+    text: `Le colis ${o.yalidine_tracking} sera supprimé chez Yalidine (possible seulement s'il est encore en préparation). La commande repassera en « Confirmée » et pourra être renvoyée.`,
+    okLabel: 'Supprimer le colis', danger: true
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/orders/${encodeURIComponent(o.id)}/yalidine`, { method: 'DELETE' });
+    showToast('🗑 Colis supprimé chez Yalidine');
+    const fresh = await api(`/api/orders/${encodeURIComponent(o.id)}`);
+    replaceOrder(fresh);
+  } catch (err) { showToast('❌ ' + err.message, 4500); }
+}
+
+// ── Envoi d'une commande à Yalidine ──────────────────────────────────────────
+let sendOrder = null;
+async function openSendModal(o) {
+  sendOrder = o;
+  const s = (SETTINGS || DEFAULT_SETTINGS_CLIENT).parcel_defaults;
+  const c = o.customer || {};
+  const isDesk = o.shipping_type !== 'maison';
+  const articles = (o.total_amount || 0) - (o.shipping_price || 0);
+  document.getElementById('sendDesc').textContent = `Commande #${shortId(o.id)} — ${c.name || ''}${o.status === 'pending' ? ' (sera aussi confirmée)' : ''}`;
+  document.getElementById('sendSummary').innerHTML = `
+    <strong>Client :</strong> ${esc(c.name || '—')} · ${esc(c.phone || '—')}<br>
+    <strong>Destination :</strong> ${esc(o.wilaya_name || '—')} / ${esc(o.commune_name || '—')} — ${isDesk ? 'Stop desk' : 'À domicile'}<br>
+    ${!isDesk ? `<strong>Adresse :</strong> ${esc(c.address || '—')}<br>` : ''}
+    <strong>Articles :</strong> ${esc((o.items || []).map(i => `${i.name} x${i.qty}`).join(', ') || '—')}<br>
+    <strong>Montant articles à encaisser :</strong> ${esc(fmtDA(articles))} <span style="opacity:.75;">(+ ${esc(fmtDA(o.shipping_price))} de livraison payés par le client)</span>`;
+  document.getElementById('sendWeight').value = s.weight;
+  document.getElementById('sendLength').value = s.length;
+  document.getElementById('sendWidth').value = s.width;
+  document.getElementById('sendHeight').value = s.height;
+  document.getElementById('sendDeclared').value = articles;
+  document.getElementById('sendInsurance').checked = s.do_insurance !== false;
+  document.getElementById('sendFree').checked = !!s.freeshipping;
+  const row = document.getElementById('sendBureauRow');
+  const sel = document.getElementById('sendBureau');
+  row.style.display = isDesk ? '' : 'none';
+  openOverlay('sendOverlay');
+  if (isDesk) {
+    if (!o.wilaya_id) { sel.innerHTML = '<option value="">Wilaya inconnue — clique sur « Modifier la commande »</option>'; return; }
+    sel.innerHTML = '<option value="">Chargement des bureaux…</option>';
+    try {
+      const centers = await getCentersRef(o.wilaya_id);
+      sel.innerHTML = '<option value="">— Choisir le bureau —</option>' + centers.map(ct =>
+        `<option value="${esc(ct.center_id)}" ${String(ct.center_id) === String(o.stopdesk_id) ? 'selected' : ''}>${esc(ct.name)} — ${esc(ct.commune_name)}</option>`).join('');
+    } catch (err) { sel.innerHTML = `<option value="">Erreur : ${esc(err.message)}</option>`; }
+  }
+}
+
+async function submitSend() {
+  const o = sendOrder;
+  if (!o) return;
+  const btn = document.getElementById('sendSubmit');
+  const isDesk = o.shipping_type !== 'maison';
+  btn.disabled = true; btn.textContent = '⏳ Envoi…';
+  try {
+    if (isDesk) {
+      const centerId = document.getElementById('sendBureau').value;
+      if (!centerId) throw new Error('Choisis un bureau stop desk');
+      if (String(centerId) !== String(o.stopdesk_id || '')) {
+        const center = (await getCentersRef(o.wilaya_id)).find(ct => String(ct.center_id) === String(centerId));
+        if (!center) throw new Error('Bureau introuvable, réessaie');
+        const addrWasDesk = !o.customer?.address || o.customer.address === o.stopdesk_name;
+        const r = await api(`/api/orders/${encodeURIComponent(o.id)}`, {
+          method: 'PUT',
+          body: {
+            stopdesk_id: center.center_id, stopdesk_name: center.name,
+            commune_id: center.commune_id, commune_name: center.commune_name,
+            wilaya_name: center.wilaya_name || o.wilaya_name,
+            ...(addrWasDesk ? { customer: { address: center.name } } : {})
+          }
+        });
+        replaceOrder(r.order);
+      }
     }
+    const res = await api(`/api/orders/${encodeURIComponent(o.id)}/yalidine`, {
+      method: 'POST',
+      body: {
+        weight: document.getElementById('sendWeight').value,
+        length: document.getElementById('sendLength').value,
+        width: document.getElementById('sendWidth').value,
+        height: document.getElementById('sendHeight').value,
+        declared_value: document.getElementById('sendDeclared').value,
+        do_insurance: document.getElementById('sendInsurance').checked,
+        freeshipping: document.getElementById('sendFree').checked
+      }
+    });
+    showToast(`✅ Colis créé : ${res.tracking}`, 4000);
+    closeOverlay('sendOverlay');
+    if (res.order) replaceOrder(res.order); else loadOrders({ silent: true });
+    if (document.getElementById('sendDownload').checked && res.label) downloadLabel(res.label, `bordereau-${res.tracking}.pdf`);
   } catch (err) {
-    showToast('❌ Erreur réseau');
+    showToast('❌ ' + err.message, 5000);
   } finally {
     btn.disabled = false; btn.textContent = '🚀 Créer le colis';
   }
 }
 
-async function refreshYalidineStatus(orderId, btn) {
-  const orig = btn.textContent;
-  btn.textContent = '⏳...';
-  try {
-    const res = await fetch(`${API_URL}/api/orders/${orderId}/yalidine/status`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const data = await res.json();
-    if (res.ok) { showToast(`Statut Yalidine : ${data.last_status || '—'}`); loadOrders(); }
-    else showToast(`❌ ${data.message}`);
-  } catch { showToast('Erreur réseau'); }
-  finally { btn.textContent = orig; }
+// ── Envoi en masse ────────────────────────────────────────────────────────────
+let bulkIds = [];
+let bulkRunning = false;
+function openBulkSend(orders) {
+  const eligible = orders.filter(o => !o.yalidine_tracking && ['pending', 'confirmed'].includes(o.status));
+  if (!eligible.length) { showToast('Rien à envoyer dans cette sélection'); return; }
+  bulkIds = eligible.map(o => o.id);
+  const pend = eligible.filter(o => o.status === 'pending').length;
+  document.getElementById('bulkDesc').textContent =
+    `${eligible.length} commande${eligible.length > 1 ? 's' : ''} à envoyer${pend ? ` (dont ${pend} en attente qui seront confirmées)` : ''}.`;
+  const s = (SETTINGS || DEFAULT_SETTINGS_CLIENT).parcel_defaults;
+  document.getElementById('bulkWeight').value = s.weight;
+  document.getElementById('bulkLength').value = s.length;
+  document.getElementById('bulkWidth').value = s.width;
+  document.getElementById('bulkHeight').value = s.height;
+  document.getElementById('bulkInsurance').checked = s.do_insurance !== false;
+  document.getElementById('bulkFree').checked = !!s.freeshipping;
+  document.getElementById('bulkParams').style.display = '';
+  document.getElementById('bulkBarBg').style.display = 'none';
+  document.getElementById('bulkLog').style.display = 'none';
+  document.getElementById('bulkLog').innerHTML = '';
+  document.getElementById('bulkStatus').textContent = '';
+  const start = document.getElementById('bulkStart');
+  start.style.display = ''; start.disabled = false; start.textContent = `🚀 Créer ${eligible.length} colis`;
+  openOverlay('bulkOverlay');
 }
 
-// ── Téléchargement direct des bordereaux ──────────────────────────────────────
-// Le PDF est hébergé chez Yalidine (cross-origin) : un simple <a download> ne
-// force pas le téléchargement sur ce genre de lien. On passe donc par le proxy
-// backend (/api/yalidine/label-proxy) qui renvoie le fichier avec l'en-tête
-// Content-Disposition: attachment, puis on déclenche un vrai "Enregistrer sous"
-// via une Blob URL (même origine, donc l'attribut download fonctionne).
-async function downloadYalidineLabel(labelUrl, filename) {
-  if (!labelUrl) return;
-  try {
-    const res = await fetch(`${API_URL}/api/yalidine/label-proxy?url=${encodeURIComponent(labelUrl)}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    if (!res.ok) throw new Error('proxy failed');
-    const blob = await res.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = filename || 'bordereau.pdf';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 8000);
-  } catch {
-    // Repli : si le proxy échoue (Yalidine non configuré, réseau, etc.), on ouvre
-    // au moins le fichier dans un nouvel onglet pour que l'admin puisse le sauvegarder.
-    window.open(labelUrl, '_blank', 'noopener');
-  }
-}
-
-// ── Sélection multiple (checkboxes) ───────────────────────────────────────────
-function toggleOrderSelect(orderId, checked) {
-  if (checked) selectedOrderIds.add(orderId);
-  else selectedOrderIds.delete(orderId);
-  updateSelectionBar();
-}
-
-function toggleSelectAll(checked) {
-  document.querySelectorAll('.order-select-cb:not(:disabled)').forEach(cb => {
-    cb.checked = checked;
-    if (checked) selectedOrderIds.add(cb.dataset.id);
-    else selectedOrderIds.delete(cb.dataset.id);
-  });
-  updateSelectionBar();
-}
-
-function clearSelection() {
-  selectedOrderIds.clear();
-  document.querySelectorAll('.order-select-cb').forEach(cb => cb.checked = false);
-  const selectAllCb = document.getElementById('selectAllCb');
-  if (selectAllCb) { selectAllCb.checked = false; selectAllCb.indeterminate = false; }
-  updateSelectionBar();
-}
-
-function syncSelectAllCheckbox(filteredOrders) {
-  const selectAllCb = document.getElementById('selectAllCb');
-  if (!selectAllCb) return;
-  const selectableIds = filteredOrders
-    .filter(o => !(o.status === 'cancelled' || o.yalidine_tracking))
-    .map(o => o.id);
-  if (!selectableIds.length) { selectAllCb.checked = false; selectAllCb.indeterminate = false; return; }
-  const allSelected  = selectableIds.every(id => selectedOrderIds.has(id));
-  const someSelected = selectableIds.some(id => selectedOrderIds.has(id));
-  selectAllCb.checked = allSelected;
-  selectAllCb.indeterminate = !allSelected && someSelected;
-}
-
-function updateSelectionBar() {
-  // Nettoyer les ids sélectionnés qui n'existent plus (commande supprimée, etc.)
-  const validIds = new Set(allOrders.map(o => o.id));
-  selectedOrderIds.forEach(id => { if (!validIds.has(id)) selectedOrderIds.delete(id); });
-
-  const count = selectedOrderIds.size;
-  const label     = document.getElementById('selectionBarLabel');
-  const btnAction = document.getElementById('btnSelectionAction');
-  const btnClear  = document.getElementById('btnSelectionClear');
-  if (label) label.textContent = count === 0
-    ? 'Aucune commande sélectionnée'
-    : `${count} commande${count>1?'s':''} sélectionnée${count>1?'s':''}`;
-  if (btnAction) btnAction.disabled = count === 0;
-  if (btnClear)  btnClear.disabled  = count === 0;
-}
-
-// ── Action combinée : confirmer (si en attente) + envoyer vers Yalidine ───────
-function openSelectionYalidine() {
-  const orders = allOrders.filter(o => selectedOrderIds.has(o.id));
-  if (!orders.length) { showToast('⚠️ Sélectionnez au moins une commande'); return; }
-
-  const toConfirm  = orders.filter(o => o.status === 'pending');
-  const toSendOnly = orders.filter(o => o.status !== 'pending' && o.status !== 'cancelled' && !o.yalidine_tracking);
-  const ignored    = orders.filter(o => o.status === 'cancelled' || o.yalidine_tracking);
-
-  if (!toConfirm.length && !toSendOnly.length) {
-    showToast('⚠️ Rien à envoyer dans cette sélection (déjà envoyées ou annulées)');
-    return;
-  }
-
-  let desc = '';
-  if (toConfirm.length)  desc += `${toConfirm.length} en attente seront confirmée(s) puis envoyée(s). `;
-  if (toSendOnly.length) desc += `${toSendOnly.length} déjà confirmée(s) seront envoyée(s). `;
-  if (ignored.length)    desc += `${ignored.length} ignorée(s) (annulée(s) ou déjà envoyée(s)).`;
-
-  document.getElementById('selectionYalDesc').textContent = desc;
-  document.getElementById('selYalLog').style.display = 'none';
-  document.getElementById('selYalLog').innerHTML = '';
-  document.getElementById('selYalBarBg').style.display = 'none';
-  document.getElementById('selYalBar').style.width = '0%';
-  document.getElementById('selYalStatus').textContent = '';
-  document.getElementById('selYalStartBtn').disabled = false;
-  document.getElementById('selYalStartBtn').textContent = '🚀 Lancer';
-  document.getElementById('selectionYalOverlay').classList.add('active');
-}
-
-async function runSelectionAction() {
-  const orders = allOrders.filter(o => selectedOrderIds.has(o.id));
-  if (!orders.length) return;
-
-  const btn = document.getElementById('selYalStartBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ En cours...';
-  const log    = document.getElementById('selYalLog');
-  const bar    = document.getElementById('selYalBar');
-  const barBg  = document.getElementById('selYalBarBg');
-  const status = document.getElementById('selYalStatus');
-  log.style.display = 'block'; barBg.style.display = 'block';
-
-  const weight = parseFloat(document.getElementById('selWeight').value) || 0.5;
-  const length = parseFloat(document.getElementById('selLength').value) || 20;
-  const width  = parseFloat(document.getElementById('selWidth').value)  || 15;
-  const height = parseFloat(document.getElementById('selHeight').value) || 10;
-  const free   = document.getElementById('selFreeshipping').checked;
-  const autoDl = document.getElementById('selAutoDownload').checked;
-
-  let ok = 0, fail = 0, skipped = 0;
-  const succeededIds = [];
-
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i];
-    const name = o.customer?.name || o.id.slice(0,8).toUpperCase();
-    status.textContent = `${i+1}/${orders.length} — ${name}`;
-    bar.style.width = `${Math.round((i / orders.length) * 100)}%`;
-
-    if (o.status === 'cancelled' || o.yalidine_tracking) {
-      skipped++;
-      log.innerHTML += `<span style="color:var(--bark);">— ${name} (ignorée)</span><br>`;
-      log.scrollTop = log.scrollHeight;
-      continue;
-    }
-
-    let currentOrder = o;
-
-    // Étape 1 : confirmer si la commande est en attente
-    if (currentOrder.status === 'pending') {
-      try {
-        const res = await fetch(`${API_URL}/api/orders/${o.id}/status`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify({ status: 'confirmed' })
-        });
-        if (!res.ok) {
-          fail++;
-          log.innerHTML += `<span style="color:#C62828;">✗ ${name} — échec confirmation</span><br>`;
-          log.scrollTop = log.scrollHeight;
-          continue;
-        }
-        currentOrder = { ...currentOrder, status: 'confirmed' };
-      } catch {
-        fail++;
-        log.innerHTML += `<span style="color:#C62828;">✗ ${name} — erreur réseau (confirmation)</span><br>`;
-        log.scrollTop = log.scrollHeight;
-        continue;
-      }
-    }
-
-    // Étape 2 : envoyer vers Yalidine
-    const isDesk = currentOrder.shipping_type !== 'maison';
-    const payload = {
-      to_wilaya_name:  currentOrder.wilaya_name  || '',
-      to_commune_name: currentOrder.commune_name || '',
-      is_stopdesk:     isDesk,
-      stopdesk_id:     isDesk ? (currentOrder.stopdesk_id || null) : null,
-      weight, length, width, height,
-      declared_value:  (currentOrder.total_amount || 0) - (currentOrder.shipping_price || 0),
-      freeshipping:    free
-    };
-    try {
-      const res = await fetch(`${API_URL}/api/orders/${o.id}/yalidine`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        ok++;
-        succeededIds.push(o.id);
-        log.innerHTML += `<span style="color:#2E7D32;">✓ ${name} envoyée — <strong>${data.tracking}</strong></span><br>`;
-        if (autoDl && data.label) await downloadYalidineLabel(data.label, `bordereau-${data.tracking}.pdf`);
-      } else {
-        fail++;
-        log.innerHTML += `<span style="color:#C62828;">✗ ${name} — ${data.message || 'erreur Yalidine'}</span><br>`;
-      }
-    } catch {
-      fail++;
-      log.innerHTML += `<span style="color:#C62828;">✗ ${name} (réseau)</span><br>`;
-    }
-    log.scrollTop = log.scrollHeight;
-  }
-
-  bar.style.width = '100%';
-  status.textContent = `Terminé — ✓ ${ok} envoyée${ok>1?'s':''}${skipped ? ` · — ${skipped} ignorée${skipped>1?'s':''}` : ''}${fail ? ` · ✗ ${fail} erreur${fail>1?'s':''}` : ''}`;
-  btn.textContent = 'Fermer';
-  btn.disabled = false;
-  btn.onclick = () => { closeOverlay('selectionYalOverlay'); loadOrders(); };
-  showToast(`✅ ${ok} commande${ok>1?'s':''} envoyée${ok>1?'s':''} vers Yalidine`);
-
-  // On retire de la sélection les commandes traitées avec succès (celles en échec restent cochées pour un nouvel essai)
-  succeededIds.forEach(id => selectedOrderIds.delete(id));
-}
-
-// ── Bulk bar update ───────────────────────────────────────────────────────────
-function updateBulkBar() {
-  const pending   = allOrders.filter(o => o.status === 'pending');
-  const noTracking = allOrders.filter(o => o.status === 'confirmed' && !o.yalidine_tracking);
+async function runBulkSend() {
+  if (bulkRunning || !bulkIds.length) return;
+  bulkRunning = true;
+  const start = document.getElementById('bulkStart');
+  start.disabled = true; start.textContent = '⏳ En cours…';
+  document.getElementById('bulkParams').style.display = 'none';
+  document.getElementById('bulkBarBg').style.display = '';
   const bar = document.getElementById('bulkBar');
-  const btnC = document.getElementById('btnBulkConfirm');
-  const btnY = document.getElementById('btnBulkYalidine');
-
-  if (pending.length === 0 && noTracking.length === 0) { bar.style.display = 'none'; return; }
-  bar.style.display = 'flex';
-  document.getElementById('bulkBarLabel').textContent =
-    `${pending.length} en attente · ${noTracking.length} confirmée(s) sans bordereau`;
-  btnC.textContent  = `✓ Confirmer ${pending.length} commande${pending.length>1?'s':''} en attente`;
-  btnC.disabled     = pending.length === 0;
-  btnY.textContent  = `🚀 Créer ${noTracking.length} bordereau${noTracking.length>1?'x':''}`;
-  btnY.disabled     = noTracking.length === 0 || !yalidineConfigured;
-}
-
-// ── Bulk confirm ──────────────────────────────────────────────────────────────
-function openBulkConfirm() {
-  const orders = allOrders.filter(o => o.status === 'pending');
-  document.getElementById('bulkConfirmDesc').textContent =
-    `${orders.length} commande${orders.length>1?'s':''} vont passer en "Confirmée".`;
-  document.getElementById('bulkConfirmLog').innerHTML = '';
-  document.getElementById('bulkConfirmBar').style.width = '0%';
-  document.getElementById('bulkConfirmStatus').textContent = '';
-  document.getElementById('bulkConfirmStartBtn').style.display = 'inline-flex';
-  document.getElementById('bulkConfirmOverlay').classList.add('active');
-}
-
-async function runBulkConfirm() {
-  const orders = allOrders.filter(o => o.status === 'pending');
-  if (!orders.length) return;
-  const startBtn = document.getElementById('bulkConfirmStartBtn');
-  startBtn.style.display = 'none';
-  const log    = document.getElementById('bulkConfirmLog');
-  const bar    = document.getElementById('bulkConfirmBar');
-  const status = document.getElementById('bulkConfirmStatus');
-  let ok = 0, fail = 0;
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i];
-    const name = o.customer?.name || o.id.slice(0,8).toUpperCase();
-    status.textContent = `${i+1}/${orders.length} — ${name}`;
-    bar.style.width = `${Math.round((i / orders.length) * 100)}%`;
-    try {
-      const res = await fetch(`${API_URL}/api/orders/${o.id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ status: 'confirmed' })
-      });
-      if (res.ok) { ok++; log.innerHTML += `<span style="color:#2E7D32;">✓ ${name}</span><br>`; }
-      else         { fail++; log.innerHTML += `<span style="color:#C62828;">✗ ${name} (erreur)</span><br>`; }
-    } catch {
-      fail++;
-      log.innerHTML += `<span style="color:#C62828;">✗ ${name} (réseau)</span><br>`;
-    }
-    log.scrollTop = log.scrollHeight;
-  }
-  bar.style.width = '100%';
-  status.textContent = `Terminé — ✓ ${ok} confirmée${ok>1?'s':''}${fail ? ` · ✗ ${fail} erreur${fail>1?'s':''}` : ''}`;
-  showToast(`✅ ${ok} commande${ok>1?'s':''} confirmée${ok>1?'s':''}`);
-  loadOrders();
-}
-
-// ── Bulk Yalidine ─────────────────────────────────────────────────────────────
-function openBulkYalidine() {
-  const orders = allOrders.filter(o => o.status === 'confirmed' && !o.yalidine_tracking);
-  document.getElementById('bulkYalDesc').textContent =
-    `${orders.length} commande${orders.length>1?'s':''} confirmée${orders.length>1?'s':''} sans bordereau Yalidine.`;
-  document.getElementById('bulkYalLog').style.display = 'none';
-  document.getElementById('bulkYalLog').innerHTML = '';
-  document.getElementById('bulkYalBarBg').style.display = 'none';
-  document.getElementById('bulkYalBar').style.width = '0%';
-  document.getElementById('bulkYalStatus').textContent = '';
-  document.getElementById('bulkYalStartBtn').disabled = false;
-  document.getElementById('bulkYalStartBtn').textContent = '🚀 Créer tous les bordereaux';
-  document.getElementById('bulkYalOverlay').classList.add('active');
-}
-
-async function runBulkYalidine() {
-  const orders = allOrders.filter(o => o.status === 'confirmed' && !o.yalidine_tracking);
-  if (!orders.length) return;
-  const btn    = document.getElementById('bulkYalStartBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ En cours...';
-  const log    = document.getElementById('bulkYalLog');
-  const bar    = document.getElementById('bulkYalBar');
-  const barBg  = document.getElementById('bulkYalBarBg');
-  const status = document.getElementById('bulkYalStatus');
-  log.style.display = 'block'; barBg.style.display = 'block';
-  const weight = parseFloat(document.getElementById('bulkWeight').value) || 0.5;
-  const length = parseFloat(document.getElementById('bulkLength').value) || 20;
-  const width  = parseFloat(document.getElementById('bulkWidth').value)  || 15;
-  const height = parseFloat(document.getElementById('bulkHeight').value) || 10;
-  const free   = document.getElementById('bulkFreeshipping').checked;
-  let ok = 0, fail = 0;
-  for (let i = 0; i < orders.length; i++) {
-    const o = orders[i];
-    const name = o.customer?.name || o.id.slice(0,8).toUpperCase();
-    status.textContent = `${i+1}/${orders.length} — ${name}`;
-    bar.style.width = `${Math.round((i / orders.length) * 100)}%`;
-    const isDesk = o.shipping_type !== 'maison';
-    const payload = {
-      to_wilaya_name:  o.wilaya_name  || '',
-      to_commune_name: o.commune_name || '',
-      is_stopdesk:     isDesk,
-      stopdesk_id:     isDesk ? (o.stopdesk_id || null) : null,
-      weight, length, width, height,
-      declared_value:  (o.total_amount || 0) - (o.shipping_price || 0),
-      freeshipping:    free
-    };
-    try {
-      const res = await fetch(`${API_URL}/api/orders/${o.id}/yalidine`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        ok++;
-        log.innerHTML += `<span style="color:#2E7D32;">✓ ${name} — <strong>${data.tracking}</strong></span><br>`;
-        if (data.label) await downloadYalidineLabel(data.label, `bordereau-${data.tracking}.pdf`);
-      } else {
-        fail++;
-        log.innerHTML += `<span style="color:#C62828;">✗ ${name} — ${data.message || 'erreur'}</span><br>`;
+  bar.style.width = ''; bar.classList.add('indeterminate');
+  document.getElementById('bulkStatus').textContent = `Création de ${bulkIds.length} colis chez Yalidine… (ne ferme pas la page)`;
+  const log = document.getElementById('bulkLog');
+  try {
+    const res = await api('/api/yalidine/bulk-create', {
+      method: 'POST',
+      body: {
+        order_ids: bulkIds,
+        confirm_pending: true,
+        options: {
+          weight: document.getElementById('bulkWeight').value,
+          length: document.getElementById('bulkLength').value,
+          width: document.getElementById('bulkWidth').value,
+          height: document.getElementById('bulkHeight').value,
+          do_insurance: document.getElementById('bulkInsurance').checked,
+          freeshipping: document.getElementById('bulkFree').checked
+        }
       }
-    } catch {
-      fail++;
-      log.innerHTML += `<span style="color:#C62828;">✗ ${name} (réseau)</span><br>`;
-    }
-    log.scrollTop = log.scrollHeight;
-  }
-  bar.style.width = '100%';
-  status.textContent = `Terminé — ✓ ${ok} bordereau${ok>1?'x':''}${fail ? ` · ✗ ${fail} erreur${fail>1?'s':''}` : ''}`;
-  btn.textContent = 'Fermer';
-  btn.disabled = false;
-  btn.onclick = () => { closeOverlay('bulkYalOverlay'); loadOrders(); };
-  showToast(`✅ ${ok} bordereau${ok>1?'x':''} créé${ok>1?'s':''}`);
-}
-
-// ── Filters ───────────────────────────────────────────────────────────────────
-function applyFilters() {
-  const from   = document.getElementById('filterFrom').value;
-  const to     = document.getElementById('filterTo').value;
-  const status = document.getElementById('filterStatus').value;
-  const search = document.getElementById('filterSearch').value.trim().toLowerCase();
-
-  let filtered = allOrders.filter(order => {
-    const date = new Date(order.createdAt);
-    if (from && date < new Date(from)) return false;
-    if (to   && date > new Date(to + 'T23:59:59')) return false;
-    if (status && order.status !== status) return false;
-    if (search) {
-      const c = order.customer || {};
-      const phone = normalizePhone(c.phone || '').toLowerCase();
-      const name  = (c.name || '').toLowerCase();
-      if (!name.includes(search) && !phone.includes(search)) return false;
-    }
-    return true;
-  });
-
-  document.getElementById('ordersCount').textContent =
-    filtered.length === allOrders.length
-      ? `${allOrders.length} commande(s)`
-      : `${filtered.length} / ${allOrders.length} commande(s)`;
-
-  const el = document.getElementById('ordersList');
-  if (!filtered.length) {
-    el.innerHTML = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 7h18M3 12h18M3 17h18"/></svg>Aucune commande pour ces filtres.</div>`;
-  } else {
-    el.innerHTML = filtered.map(o => renderOrder(o, search)).join('');
-  }
-  updateBulkBar();
-  syncSelectAllCheckbox(filtered);
-  updateSelectionBar();
-}
-
-function resetFilters() {
-  ['filterFrom','filterTo','filterStatus','filterSearch'].forEach(id => {
-    const el = document.getElementById(id);
-    el.tagName === 'SELECT' ? (el.selectedIndex = 0) : (el.value = '');
-  });
-  applyFilters();
-}
-
-// ── Stats ─────────────────────────────────────────────────────────────────────
-function updateStats(orders) {
-  document.getElementById('statTotal').textContent = orders.length;
-  document.getElementById('statPending').textContent = orders.filter(o => o.status === 'pending').length;
-  document.getElementById('statConfirmed').textContent = orders.filter(o => o.status === 'confirmed').length;
-  document.getElementById('statShipped').textContent = orders.filter(o => o.status === 'shipped').length;
-}
-
-// ── Load orders ───────────────────────────────────────────────────────────────
-async function loadOrders() {
-  const el = document.getElementById('ordersList');
-  el.innerHTML = '<div class="loading"><div class="spinner"></div> Chargement...</div>';
-  try {
-    const res = await fetch(`${API_URL}/api/orders`, {
-      headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (res.status === 401) {
-      localStorage.removeItem('nidly_admin_token');
-      window.location.href = 'login.html';
-      return;
+    bar.classList.remove('indeterminate'); bar.style.width = '100%';
+    log.style.display = '';
+    log.innerHTML = res.results.map(r => {
+      const who = esc(r.name || shortId(r.order_id));
+      if (r.ok) return `<span class="ok">✓ ${who} — <strong>${esc(r.tracking)}</strong>${r.message ? ' ⚠️ ' + esc(r.message) : ''}</span>`;
+      if (r.skipped) return `<span class="skip">— ${who} : ${esc(r.message)}</span>`;
+      return `<span class="ko">✗ ${who} : ${esc(r.message)}</span>`;
+    }).join('<br>');
+    const sm = res.summary;
+    document.getElementById('bulkStatus').textContent =
+      `Terminé — ✓ ${sm.ok} créé${sm.ok > 1 ? 's' : ''}${sm.failed ? ` · ✗ ${sm.failed} erreur${sm.failed > 1 ? 's' : ''}` : ''}${sm.skipped ? ` · ${sm.skipped} ignorée${sm.skipped > 1 ? 's' : ''}` : ''}`;
+    const okIds = res.results.filter(r => r.ok).map(r => String(r.order_id));
+    okIds.forEach(id => selected.delete(id));
+    if (sm.ok && document.getElementById('bulkDownload').checked) {
+      if (res.labels) await downloadLabel(res.labels, `bordereaux-${new Date().toISOString().slice(0, 10)}.pdf`);
+      else for (const r of res.results.filter(x => x.ok && x.label)) await downloadLabel(r.label, `bordereau-${r.tracking}.pdf`);
     }
-    allOrders = await res.json();
-    updateStats(allOrders);
-    applyFilters();
-  } catch {
-    el.innerHTML = '<div class="empty-state">Impossible de charger les commandes. Vérifiez que le backend est démarré.</div>';
+    showToast(`✅ ${sm.ok} colis créé${sm.ok > 1 ? 's' : ''}`);
+  } catch (err) {
+    bar.classList.remove('indeterminate');
+    log.style.display = '';
+    log.innerHTML = `<span class="ko">✗ ${esc(err.message)}</span>`;
+    document.getElementById('bulkStatus').textContent = 'Échec';
+  } finally {
+    bulkRunning = false;
+    start.style.display = 'none';
+    loadOrders({ silent: true });
   }
 }
 
-// ── Load config (Yalidine status) ─────────────────────────────────────────────
-async function loadConfig() {
+// ── Actions de masse simples ──────────────────────────────────────────────────
+async function bulkStatus(orders, status, onlyFrom, label) {
+  const ids = orders.filter(o => onlyFrom.includes(o.status)).map(o => o.id);
+  if (!ids.length) return;
+  const ok = await confirmDialog({ title: `${label} ${ids.length} commande${ids.length > 1 ? 's' : ''} ?`, text: `Elles passeront en « ${statusLabel(status)} ».`, okLabel: label, danger: status === 'cancelled' });
+  if (!ok) return;
   try {
-    const res = await fetch(`${API_URL}/api/config`, { headers: { 'Authorization': `Bearer ${token}` } });
-    if (res.ok) {
-      const cfg = await res.json();
-      yalidineConfigured = cfg.yalidine_configured;
-    }
-  } catch {}
+    const r = await api('/api/orders/bulk-status', { method: 'POST', body: { order_ids: ids, status, only_from: onlyFrom } });
+    showToast(`✅ ${r.updated} commande${r.updated > 1 ? 's' : ''} mise${r.updated > 1 ? 's' : ''} à jour`);
+    await loadOrders({ silent: true });
+  } catch (err) { showToast('❌ ' + err.message); }
 }
 
-// ── Logout ────────────────────────────────────────────────────────────────────
-function logout() {
-  localStorage.removeItem('nidly_admin_token');
-  window.location.href = 'login.html';
-}
-
-// ── Add order modal (100% Yalidine) ──────────────────────────────────────────
-let addWilayasList = [];   // wilayas Yalidine
-let addFeesCache   = {};   // fees par wilaya destination
-let itemCount = 0;
-
-async function openAddOrder() {
-  document.getElementById('addOrderOverlay').classList.add('active');
-  // Reset champs
-  ['addName','addPhone','addAddress','addNotes'].forEach(id => document.getElementById(id).value = '');
-  document.getElementById('addShippingPrice').value = '0';
-  document.getElementById('addShippingType').selectedIndex = 0;
-  document.getElementById('addBureauRow').style.display = 'none';
-  document.getElementById('addBureauSelect').innerHTML = '<option value="">—</option>';
-  document.getElementById('addAddressRow').style.display = 'none';
-  document.getElementById('itemsBuilder').innerHTML = '';
-  itemCount = 0;
-  addItemRow();
-  toggleAddShippingFields();
-
-  // Charger wilayas Yalidine si pas encore fait
-  if (!addWilayasList.length) {
-    try {
-      const res = await fetch(`${API_URL}/api/yalidine/wilayas`);
-      const data = await res.json();
-      addWilayasList = (data?.data || []).filter(w => w.is_deliverable);
-      const sel = document.getElementById('addWilaya');
-      sel.innerHTML = '<option value="">Choisir...</option>' +
-        addWilayasList.map(w => {
-          const code = String(w.id).padStart(2,'0');
-          return `<option value="${w.id}">${code} — ${w.name}</option>`;
-        }).join('');
-    } catch { showToast('Erreur chargement wilayas'); }
-  }
-}
-
-async function loadCommunesForAdd() {
-  const wilayaId  = document.getElementById('addWilaya').value;
-  const commSel   = document.getElementById('addCommune');
-  const bureauSel = document.getElementById('addBureauSelect');
-
-  commSel.innerHTML   = '<option value="">Chargement...</option>';
-  bureauSel.innerHTML = '<option value="">—</option>';
-
-  if (!wilayaId) {
-    commSel.innerHTML = '<option value="">Choisir la wilaya d"abord</option>';
-    return;
-  }
-
+async function syncYalidine(orderIds = null, btn = null) {
+  const orig = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Synchro…'; }
   try {
-    // Communes + fees en parallèle
-    const FROM_WILAYA_ID = 6; // Béjaïa
-    const [commRes, feesRes] = await Promise.all([
-      fetch(`${API_URL}/api/yalidine/communes/${wilayaId}`),
-      fetch(`${API_URL}/api/yalidine/fees?from_wilaya_id=${FROM_WILAYA_ID}&to_wilaya_id=${wilayaId}`)
+    const r = await api('/api/yalidine/sync', { method: 'POST', body: orderIds ? { order_ids: orderIds } : { scope: 'active' } });
+    const msg = `🔄 ${r.checked} colis vérifié${r.checked > 1 ? 's' : ''} · ${r.changes.length} changement${r.changes.length > 1 ? 's' : ''} de statut${r.not_found.length ? ` · ${r.not_found.length} introuvable(s)` : ''}`;
+    showToast(msg, 4500);
+    await loadConfig();
+    await loadOrders({ silent: true });
+  } catch (err) { showToast('❌ ' + err.message, 4500); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+}
+
+async function downloadLabels(orders) {
+  const list = orders.filter(o => o.yalidine_label);
+  showToast(`🖨 Téléchargement de ${list.length} bordereau(x)…`);
+  for (const o of list) await downloadLabel(o.yalidine_label, `bordereau-${o.yalidine_tracking}.pdf`);
+}
+
+// ── Formulaire commande (création / modification) ────────────────────────────
+let ofMode = 'create';
+let ofOrder = null;
+let ofFeeManual = false;
+let ofWilayaToken = 0;
+
+function ofEl(id) { return document.getElementById(id); }
+
+async function loadCatalog() {
+  if (catalog.length) return catalog;
+  try {
+    const [products, lots] = await Promise.all([
+      fetch(API_URL + '/api/products').then(r => r.json()).catch(() => []),
+      fetch(API_URL + '/api/lots').then(r => r.json()).catch(() => [])
     ]);
-    const commData  = await commRes.json();
-    const communes  = (commData?.data || []).filter(c => c.is_deliverable);
-
-    if (feesRes.ok) {
-      const feesData = await feesRes.json();
-      addFeesCache[wilayaId] = feesData?.per_commune || {};
-    }
-
-    commSel.innerHTML = '<option value="">Choisir...</option>' +
-      communes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-
-    // Charger bureaux si stop desk
-    const type = document.getElementById('addShippingType').value;
-    if (type === 'desk') loadBureauxForAdd(wilayaId);
-
-    recomputeAddShipping();
-  } catch {
-    commSel.innerHTML = '<option value="">Erreur chargement</option>';
-  }
+    const seen = new Set();
+    catalog = [...(lots || []), ...(products || [])]
+      .filter(p => p && p.name && !seen.has(p.name) && seen.add(p.name))
+      .map(p => ({ name: p.name, price: Number(p.price) || 0 }));
+  } catch { catalog = []; }
+  ofEl('ofCatalog').innerHTML = catalog.map(p => `<option value="${esc(p.name)}">${esc(fmtDA(p.price))}</option>`).join('');
+  ofEl('ofQuick').innerHTML = catalog.slice(0, 12).map((p, i) => `<button type="button" class="chip" data-cat="${i}">+ ${esc(p.name)} · ${esc(fmtDA(p.price))}</button>`).join('');
+  return catalog;
 }
 
-async function loadBureauxForAdd(wilayaId) {
-  const sel = document.getElementById('addBureauSelect');
-  sel.innerHTML = '<option value="">Chargement bureaux...</option>';
-  try {
-    const res   = await fetch(`${API_URL}/api/yalidine/centers?wilaya_id=${wilayaId}`);
-    const data  = await res.json();
-    const centers = data?.data || [];
-    sel.innerHTML = centers.length
-      ? '<option value="">— Choisir le bureau —</option>' +
-          centers.map(c => `<option value="${c.center_id}" data-name="${c.name}">${c.name} — ${c.commune_name}</option>`).join('')
-      : '<option value="">Aucun bureau dans cette wilaya</option>';
-  } catch {
-    sel.innerHTML = '<option value="">Erreur chargement bureaux</option>';
-  }
-}
-
-function toggleAddShippingFields() {
-  const type       = document.getElementById('addShippingType').value;
-  const bureauRow  = document.getElementById('addBureauRow');
-  const addressRow = document.getElementById('addAddressRow');
-  bureauRow.style.display  = type === 'desk'   ? 'flex' : 'none';
-  addressRow.style.display = type === 'maison' ? 'flex' : 'none';
-
-  if (type === 'desk') {
-    const wilayaId = document.getElementById('addWilaya').value;
-    if (wilayaId) loadBureauxForAdd(wilayaId);
-  }
-  recomputeAddShipping();
-}
-
-function recomputeAddShipping() {
-  const wilayaId  = document.getElementById('addWilaya').value;
-  const communeId = document.getElementById('addCommune').value;
-  const type      = document.getElementById('addShippingType').value;
-  const fees      = addFeesCache[wilayaId] || {};
-  const entry     = fees[String(communeId)];
-  let prix = 0;
-  if (entry) {
-    prix = type === 'desk'
-      ? (entry.express_desk   || entry.economic_desk  || 0)
-      : (entry.express_home   || entry.economic_home  || 0);
-  }
-  document.getElementById('addShippingPrice').value = prix;
-}
-
-function addItemRow() {
-  itemCount++;
+function addItemRow(item = {}) {
   const row = document.createElement('div');
   row.className = 'item-builder-row';
-  row.dataset.item = itemCount;
   row.innerHTML = `
-    <input type="text" placeholder="Nom du produit" class="item-name">
-    <input type="number" placeholder="Qté" class="item-qty" value="1" min="1">
-    <input type="number" placeholder="Prix DA" class="item-price" min="0">
-    <button class="btn-rem-item" onclick="this.parentElement.remove()" ${itemCount === 1 ? 'style="visibility:hidden"' : ''}>✕</button>`;
-  document.getElementById('itemsBuilder').appendChild(row);
+    <input type="text" class="it-name" list="ofCatalog" placeholder="Nom du produit" value="${esc(item.name || '')}">
+    <input type="number" class="it-qty" min="1" value="${esc(item.qty || 1)}" title="Quantité">
+    <input type="number" class="it-price" min="0" placeholder="Prix DA" value="${item.price !== undefined ? esc(item.price) : ''}" title="Prix unitaire">
+    <button type="button" class="btn-rem-item" title="Retirer">✕</button>`;
+  if (item.id) row.dataset.itemId = item.id;
+  ofEl('ofItems').appendChild(row);
+  updateOfTotals();
 }
 
-async function submitAddOrder() {
-  const name    = document.getElementById('addName').value.trim();
-  const phone   = document.getElementById('addPhone').value.trim();
-  const address = document.getElementById('addAddress').value.trim();
-  const wilayaId  = document.getElementById('addWilaya').value;
-  const communeId = document.getElementById('addCommune').value;
-  const shippingType  = document.getElementById('addShippingType').value;
-  const shippingPrice = parseFloat(document.getElementById('addShippingPrice').value) || 0;
-  const notes = document.getElementById('addNotes').value.trim();
+function readItems() {
+  return [...document.querySelectorAll('#ofItems .item-builder-row')].map(r => ({
+    id: r.dataset.itemId || undefined,
+    name: r.querySelector('.it-name').value.trim(),
+    qty: parseInt(r.querySelector('.it-qty').value, 10) || 1,
+    price: parseFloat(r.querySelector('.it-price').value) || 0
+  }));
+}
 
-  if (!name || !phone) { showToast('⚠️ Nom et téléphone requis'); return; }
+function updateOfTotals() {
+  const items = readItems().filter(i => i.name);
+  const sub = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const fee = parseFloat(ofEl('ofFee').value) || 0;
+  ofEl('ofTotals').innerHTML = `<span>Articles : <b>${esc(fmtDA(sub))}</b></span><span>Livraison : <b>${esc(fmtDA(fee))}</b></span><span>Total client : <strong>${esc(fmtDA(sub + fee))}</strong></span>`;
+}
 
-  const rows = document.querySelectorAll('#itemsBuilder .item-builder-row');
-  const items = [];
-  let valid = true;
-  rows.forEach(row => {
-    const n = row.querySelector('.item-name').value.trim();
-    const q = parseInt(row.querySelector('.item-qty').value) || 1;
-    const p = parseFloat(row.querySelector('.item-price').value) || 0;
-    if (!n) { valid = false; return; }
-    items.push({ name: n, qty: q, price: p });
-  });
-  if (!valid || !items.length) { showToast('⚠️ Vérifiez les articles'); return; }
-
-  // Récupérer bureau si stop desk
-  const bureauSel    = document.getElementById('addBureauSelect');
-  const stopdesk_id  = shippingType === 'desk' && bureauSel?.value ? parseInt(bureauSel.value) : null;
-  const bureauOpt    = bureauSel?.options[bureauSel?.selectedIndex];
-  const stopdesk_name = bureauOpt?.dataset?.name || null;
-
-  if (shippingType === 'desk' && !stopdesk_id) {
-    showToast('⚠️ Choisissez un bureau stop desk'); return;
-  }
-
-  // Noms wilaya/commune depuis les selects
-  const wilayaSel    = document.getElementById('addWilaya');
-  const communeSel   = document.getElementById('addCommune');
-  const wilaya_name  = wilayaSel?.options[wilayaSel?.selectedIndex]?.text?.split(' — ')[1] || null;
-  const commune_name = communeSel?.options[communeSel?.selectedIndex]?.text || null;
-
-  // Adresse : bureau si desk, champ adresse si domicile
-  const finalAddress = shippingType === 'desk'
-    ? (stopdesk_name || 'Stop desk')
-    : address;
-
+async function fillWilayaSelect(selectedId) {
+  const sel = ofEl('ofWilaya');
   try {
-    const res = await fetch(`${API_URL}/api/orders`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({
-        items,
-        customer: { name, phone, address: finalAddress },
-        wilaya_id:      wilayaId  ? parseInt(wilayaId)  : null,
-        commune_id:     communeId ? parseInt(communeId) : null,
-        wilaya_name,
-        commune_name,
-        stopdesk_id,
-        stopdesk_name,
-        shipping_price: shippingPrice,
-        shipping_type:  shippingType,
-        notes: notes || null
-      })
-    });
-    if (res.ok) {
-      showToast('✅ Commande créée !');
-      closeOverlay('addOrderOverlay');
-      loadOrders();
-    } else {
-      const d = await res.json();
-      showToast(`❌ ${d.message || 'Erreur'}`);
-    }
-  } catch { showToast('❌ Erreur réseau'); }
+    const wilayas = await getWilayasRef();
+    sel.innerHTML = '<option value="">— Choisir la wilaya —</option>' + wilayas.map(w =>
+      `<option value="${esc(w.id)}" data-name="${esc(w.name)}">${esc(w.name)} (${String(w.id).padStart(2, '0')})</option>`).join('');
+    if (selectedId) sel.value = String(selectedId);
+  } catch (err) {
+    sel.innerHTML = `<option value="">Erreur : ${esc(err.message)}</option>`;
+  }
 }
+
+function toggleOfType() {
+  const desk = ofEl('ofType').value === 'desk';
+  ofEl('ofBureauRow').style.display = desk ? '' : 'none';
+  ofEl('ofAddressRow').style.display = desk ? 'none' : '';
+}
+
+// Charge communes + bureaux + tarifs de la wilaya choisie
+async function onWilayaChange({ communeId = null, communeName = null, centerId = null, keepFee = false } = {}) {
+  const wid = ofEl('ofWilaya').value;
+  const token = ++ofWilayaToken;
+  const cSel = ofEl('ofCommune'), bSel = ofEl('ofBureau');
+  if (!wid) {
+    cSel.innerHTML = '<option value="">Choisir la wilaya d\'abord</option>'; cSel.disabled = true;
+    bSel.innerHTML = '<option value="">Choisir la wilaya d\'abord</option>'; bSel.disabled = true;
+    return;
+  }
+  cSel.innerHTML = '<option value="">Chargement…</option>'; cSel.disabled = true;
+  bSel.innerHTML = '<option value="">Chargement…</option>'; bSel.disabled = true;
+  const [communes, centers] = await Promise.all([
+    getCommunesRef(wid).catch(() => []),
+    getCentersRef(wid).catch(() => []),
+    getFeesRef(wid).catch(() => ({}))
+  ]);
+  if (token !== ofWilayaToken) return;
+  cSel.innerHTML = '<option value="">— Choisir la commune —</option>' + communes.map(c =>
+    `<option value="${esc(c.id)}" data-name="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+  cSel.disabled = false;
+  if (communeId && communes.some(c => String(c.id) === String(communeId))) cSel.value = String(communeId);
+  else if (communeName) {
+    const m = communes.find(c => normTxt(c.name) === normTxt(communeName));
+    if (m) cSel.value = String(m.id);
+  }
+  bSel.innerHTML = centers.length
+    ? '<option value="">— Choisir le bureau —</option>' + centers.map(ct =>
+        `<option value="${esc(ct.center_id)}">${esc(ct.name)} — ${esc(ct.commune_name)}</option>`).join('')
+    : '<option value="">Aucun bureau Yalidine dans cette wilaya</option>';
+  bSel.disabled = !centers.length;
+  if (centerId && centers.some(ct => String(ct.center_id) === String(centerId))) bSel.value = String(centerId);
+  if (!keepFee) { ofFeeManual = false; recomputeFee(); }
+}
+
+function selectedCenter() {
+  const wid = ofEl('ofWilaya').value;
+  const id = ofEl('ofBureau').value;
+  return (REF.centers[wid] || []).find(ct => String(ct.center_id) === String(id)) || null;
+}
+
+function recomputeFee(force = false) {
+  if (ofFeeManual && !force) { updateOfTotals(); return; }
+  const wid = ofEl('ofWilaya').value;
+  const type = ofEl('ofType').value;
+  const fee = feeFor(REF.fees[wid], ofEl('ofCommune').value, type);
+  if (fee !== null) {
+    ofEl('ofFee').value = fee;
+    ofEl('ofFeeHint').textContent = 'tarif Yalidine';
+    ofFeeManual = false;
+  } else if (force) {
+    showToast('Tarif introuvable — choisis la commune');
+  }
+  updateOfTotals();
+}
+
+async function openOrderForm(order = null) {
+  ofMode = order ? 'edit' : 'create';
+  ofOrder = order;
+  ofFeeManual = !!order;
+  const c = order?.customer || {};
+  ofEl('ofTitle').textContent = order ? `✏️ Modifier la commande #${shortId(order.id)}` : '➕ Nouvelle commande';
+  ofEl('ofDesc').textContent = order ? `Créée le ${fmtDateTime(order.createdAt)}` : 'Ajout manuel (téléphone, Instagram, WhatsApp…)';
+  ofEl('ofYalWarn').innerHTML = order?.yalidine_tracking
+    ? `<div class="banner banner-info">📦 Colis Yalidine <b>${esc(order.yalidine_tracking)}</b> (${esc(order.yalidine_status || '—')}). Tes modifications peuvent être renvoyées à Yalidine tant que le colis est « En préparation ».</div>`
+    : '';
+  ofEl('ofName').value = c.name || '';
+  ofEl('ofPhone').value = c.phone || '';
+  ofEl('ofType').value = order?.shipping_type === 'maison' ? 'maison' : 'desk';
+  ofEl('ofAddress').value = order?.shipping_type === 'maison' ? (c.address || '') : '';
+  ofEl('ofFee').value = order ? (order.shipping_price || 0) : 0;
+  ofEl('ofFeeHint').textContent = order ? 'actuel' : 'auto';
+  ofEl('ofNotes').value = order?.notes || '';
+  ofEl('ofStatusGroup').style.display = order ? '' : 'none';
+  if (order) ofEl('ofStatus').value = order.status;
+  ofEl('ofConfirmRow').style.display = order ? 'none' : '';
+  ofEl('ofSyncRow').style.display = order?.yalidine_tracking ? '' : 'none';
+  ofEl('ofSyncYal').checked = !!order?.yalidine_tracking && yalGroup(order.yalidine_status) === 'preparation';
+  ofEl('ofItems').innerHTML = '';
+  (order?.items?.length ? order.items : [{}]).forEach(addItemRow);
+  toggleOfType();
+  ofEl('ofCommune').innerHTML = '<option value="">Choisir la wilaya d\'abord</option>';
+  ofEl('ofBureau').innerHTML = '<option value="">Choisir la wilaya d\'abord</option>';
+  openOverlay('orderFormOverlay');
+  loadCatalog();
+  let wid = order?.wilaya_id;
+  await fillWilayaSelect(wid);
+  if (order && !wid && order.wilaya_name) {
+    const w = (REF.wilayas || []).find(x => normTxt(x.name) === normTxt(order.wilaya_name));
+    if (w) { ofEl('ofWilaya').value = String(w.id); wid = w.id; }
+  }
+  if (order && wid) await onWilayaChange({ communeId: order.commune_id, communeName: order.commune_name, centerId: order.stopdesk_id, keepFee: true });
+  updateOfTotals();
+  ofEl('ofName').focus();
+}
+
+async function submitOrderForm() {
+  const btn = ofEl('ofSubmit');
+  const name = ofEl('ofName').value.trim();
+  const phone = ofEl('ofPhone').value.trim();
+  const type = ofEl('ofType').value;
+  const wSel = ofEl('ofWilaya'), cSel = ofEl('ofCommune');
+  const wid = wSel.value, cid = cSel.value;
+  const items = readItems();
+  if (!name) return showToast('⚠️ Nom du client requis');
+  if (phone.replace(/\D/g, '').length < 9) return showToast('⚠️ Numéro de téléphone invalide');
+  if (!wid) return showToast('⚠️ Choisis la wilaya');
+  if (items.some(i => !i.name) || !items.length) return showToast('⚠️ Chaque article doit avoir un nom');
+
+  let wilaya_name = wSel.selectedOptions[0]?.dataset.name || null;
+  let commune_name = cSel.selectedOptions[0]?.dataset.name || null;
+  let commune_id = cid ? parseInt(cid, 10) : null;
+  let stopdesk_id = null, stopdesk_name = null;
+  let address = ofEl('ofAddress').value.trim();
+  if (type === 'desk') {
+    const ct = selectedCenter();
+    if (!ct) return showToast('⚠️ Choisis un bureau stop desk');
+    stopdesk_id = ct.center_id; stopdesk_name = ct.name;
+    // La commune doit être celle du bureau (sinon Yalidine refuse le colis)
+    commune_name = ct.commune_name || commune_name;
+    commune_id = ct.commune_id || commune_id;
+    wilaya_name = ct.wilaya_name || wilaya_name;
+    address = ct.name;
+  } else {
+    if (!cid) return showToast('⚠️ Choisis la commune');
+    if (!address) return showToast('⚠️ Adresse requise pour la livraison à domicile');
+  }
+  const body = {
+    customer: { name, phone, address },
+    wilaya_id: parseInt(wid, 10), wilaya_name, commune_id, commune_name,
+    stopdesk_id, stopdesk_name,
+    shipping_type: type,
+    shipping_price: parseFloat(ofEl('ofFee').value) || 0,
+    items: items.map(({ id, ...rest }) => (id ? { id, ...rest } : rest)),
+    notes: ofEl('ofNotes').value.trim() || null
+  };
+
+  btn.disabled = true; btn.textContent = '⏳ Enregistrement…';
+  try {
+    if (ofMode === 'create') {
+      let created = await api('/api/orders', { method: 'POST', body });
+      if (ofEl('ofConfirmNow').checked) {
+        created = await api(`/api/orders/${encodeURIComponent(created.id)}/status`, { method: 'PATCH', body: { status: 'confirmed' } });
+      }
+      replaceOrder(created);
+      showToast('✅ Commande créée');
+    } else {
+      body.status = ofEl('ofStatus').value;
+      body.sync_yalidine = !!ofOrder?.yalidine_tracking && ofEl('ofSyncYal').checked;
+      const r = await api(`/api/orders/${encodeURIComponent(ofOrder.id)}`, { method: 'PUT', body });
+      replaceOrder(r.order);
+      if (r.yalidine) showToast(r.yalidine.ok ? '✅ Commande + colis Yalidine mis à jour' : `⚠️ Commande enregistrée, mais Yalidine : ${r.yalidine.message}`, r.yalidine.ok ? 3000 : 7000);
+      else showToast('✅ Commande mise à jour');
+    }
+    closeOverlay('orderFormOverlay');
+  } catch (err) {
+    showToast('❌ ' + err.message, 5000);
+  } finally {
+    btn.disabled = false; btn.textContent = '✓ Enregistrer';
+  }
+}
+
+// ── Événements ────────────────────────────────────────────────────────────────
+document.getElementById('ordersList').addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const card = el.closest('.order-card');
+  const o = allOrders.find(x => String(x.id) === card?.dataset.id);
+  if (!o) return;
+  switch (el.dataset.action) {
+    case 'wa-menu': openWaMenu(el, o); break;
+    case 'copy': copyText(el.dataset.copy, el); break;
+    case 'copy-all': copyText(orderRecap(o), el); break;
+    case 'status': changeStatus(o, el.dataset.status, el); break;
+    case 'send-yal': openSendModal(o); break;
+    case 'edit': openOrderForm(o); break;
+    case 'delete': deleteOrder(o); break;
+    case 'label': downloadLabel(o.yalidine_label, `bordereau-${o.yalidine_tracking}.pdf`); break;
+    case 'refresh-yal': refreshOne(o, el); break;
+    case 'details': openParcelDetails(o.id, { onUpdated: replaceOrder }); break;
+    case 'delete-parcel': deleteParcel(o); break;
+  }
+});
+document.getElementById('ordersList').addEventListener('change', e => {
+  if (!e.target.matches('.order-select-cb')) return;
+  const card = e.target.closest('.order-card');
+  const id = card.dataset.id;
+  if (e.target.checked) selected.add(id); else selected.delete(id);
+  card.classList.toggle('selected', e.target.checked);
+  updateSelectionBar();
+});
+document.getElementById('selectAll').addEventListener('change', e => {
+  filtered.forEach(o => { if (e.target.checked) selected.add(String(o.id)); else selected.delete(String(o.id)); });
+  render();
+});
+document.getElementById('selectionBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-bulk]');
+  if (!b || b.disabled) return;
+  const sel = selectedOrders();
+  switch (b.dataset.bulk) {
+    case 'confirm': bulkStatus(sel, 'confirmed', ['pending'], 'Confirmer'); break;
+    case 'send': openBulkSend(sel); break;
+    case 'sync': syncYalidine(sel.filter(o => o.yalidine_tracking).map(o => o.id), b); break;
+    case 'labels': downloadLabels(sel); break;
+    case 'cancel': bulkStatus(sel, 'cancelled', ['pending', 'confirmed'], 'Annuler'); break;
+    case 'clear': selected.clear(); render(); break;
+  }
+});
+document.getElementById('quickBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-quick]');
+  if (!b || b.disabled) return;
+  if (b.dataset.quick === 'confirm') bulkStatus(allOrders.filter(tabFn('pending')), 'confirmed', ['pending'], 'Confirmer');
+  else openBulkSend(allOrders.filter(tabFn('confirmed')));
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (!t) return;
+  tab = t.dataset.tab;
+  shown = PAGE;
+  render();
+});
+document.getElementById('moreWrap').addEventListener('click', e => {
+  if (e.target.id === 'btnMore') { shown += PAGE; render(); }
+});
+['fSearch', 'fFrom', 'fTo', 'fType', 'fWilaya', 'fSort'].forEach(id => {
+  document.getElementById(id).addEventListener(id === 'fSearch' ? 'input' : 'change', () => { shown = PAGE; render(); });
+});
+document.getElementById('fReset').addEventListener('click', () => {
+  ['fSearch', 'fFrom', 'fTo', 'fType', 'fWilaya'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('fSort').value = 'recent';
+  tab = 'all'; shown = PAGE;
+  render();
+});
+document.getElementById('btnReload').addEventListener('click', () => loadOrders());
+document.getElementById('btnSync').addEventListener('click', e => syncYalidine(null, e.currentTarget));
+document.getElementById('btnNew').addEventListener('click', () => openOrderForm(null));
+
+document.getElementById('sendSubmit').addEventListener('click', submitSend);
+document.querySelector('[data-edit-from-send]').addEventListener('click', () => { closeOverlay('sendOverlay'); if (sendOrder) openOrderForm(sendOrder); });
+document.getElementById('bulkStart').addEventListener('click', runBulkSend);
+document.getElementById('bulkClose').addEventListener('click', () => { if (!bulkRunning) closeOverlay('bulkOverlay'); });
+
+ofEl('ofSubmit').addEventListener('click', submitOrderForm);
+ofEl('ofWilaya').addEventListener('change', () => onWilayaChange());
+ofEl('ofCommune').addEventListener('change', () => { ofFeeManual = false; recomputeFee(); });
+ofEl('ofType').addEventListener('change', () => { toggleOfType(); ofFeeManual = false; recomputeFee(); });
+ofEl('ofBureau').addEventListener('change', () => {
+  const ct = selectedCenter();
+  if (ct?.commune_id && [...ofEl('ofCommune').options].some(op => op.value === String(ct.commune_id))) ofEl('ofCommune').value = String(ct.commune_id);
+  ofFeeManual = false; recomputeFee();
+});
+ofEl('ofFee').addEventListener('input', () => { ofFeeManual = true; ofEl('ofFeeHint').textContent = 'manuel'; updateOfTotals(); });
+ofEl('ofFeeAuto').addEventListener('click', () => recomputeFee(true));
+ofEl('ofAddItem').addEventListener('click', () => addItemRow());
+ofEl('ofItems').addEventListener('click', e => {
+  if (e.target.classList.contains('btn-rem-item')) {
+    if (document.querySelectorAll('#ofItems .item-builder-row').length > 1) e.target.closest('.item-builder-row').remove();
+    updateOfTotals();
+  }
+});
+ofEl('ofItems').addEventListener('input', e => {
+  if (e.target.classList.contains('it-name')) {
+    const p = catalog.find(x => x.name === e.target.value);
+    const priceEl = e.target.closest('.item-builder-row').querySelector('.it-price');
+    if (p && !(parseFloat(priceEl.value) > 0)) priceEl.value = p.price;
+  }
+  updateOfTotals();
+});
+ofEl('ofQuick').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  const p = catalog[+b.dataset.cat];
+  const rows = [...document.querySelectorAll('#ofItems .item-builder-row')];
+  const same = rows.find(r => r.querySelector('.it-name').value.trim() === p.name);
+  if (same) { const q = same.querySelector('.it-qty'); q.value = (parseInt(q.value, 10) || 1) + 1; updateOfTotals(); return; }
+  const empty = rows.find(r => !r.querySelector('.it-name').value.trim());
+  if (empty) {
+    empty.querySelector('.it-name').value = p.name;
+    empty.querySelector('.it-price').value = p.price;
+    updateOfTotals();
+  } else addItemRow({ name: p.name, qty: 1, price: p.price });
+});
+
+// Rafraîchissement automatique discret (toutes les 90 s, si rien n'est ouvert)
+setInterval(() => {
+  if (document.hidden || document.querySelector('.overlay.active') || document.getElementById('waMenu')?.classList.contains('open')) return;
+  loadOrders({ silent: true });
+}, 90000);
+setInterval(updatePageSub, 30000);
 
 // ── Init ──────────────────────────────────────────────────────────────────────
-loadConfig().then(() => loadOrders());
+(async function init() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('q')) document.getElementById('fSearch').value = params.get('q');
+  if (params.get('tab') && TABS.some(t => t[0] === params.get('tab'))) tab = params.get('tab');
+  await Promise.all([loadConfig(), loadSettings()]);
+  yalConfigured = !!CONFIG?.yalidine_configured;
+  renderConfigBanners('configBanner');
+  await loadOrders();
+  const editId = params.get('edit');
+  if (editId) {
+    const o = allOrders.find(x => String(x.id) === editId);
+    if (o) openOrderForm(o);
+    history.replaceState(null, '', location.pathname);
+  }
+})();
 </script>
 </body>
 </html>

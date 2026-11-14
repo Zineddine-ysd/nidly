@@ -5,22 +5,29 @@ const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcrypt');
 const https = require('https');
+const crypto = require('crypto');
 const multer = require('multer');
 const sharp = require('sharp');
 const compression = require('compression');
-const supabase = require('./config/supabase');
+const supabase = require('./config/supabase'); // charge aussi le .env (dotenv)
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'nidly-secret-change-en-prod';
 
 // ─── Config Yalidine ───────────────────────────────────────────────────────────
-const YALIDINE_API_ID    = process.env.YALIDINE_API_ID    || '';
-const YALIDINE_API_TOKEN = process.env.YALIDINE_API_TOKEN || '';
-const YALIDINE_BASE_URL  = 'https://api.guepex.app/v1';
-const YALIDINE_FROM_WILAYA = process.env.YALIDINE_FROM_WILAYA || 'Béjaïa'; // Wilaya expéditeur
+const YALIDINE_API_ID       = process.env.YALIDINE_API_ID    || '';
+const YALIDINE_API_TOKEN    = process.env.YALIDINE_API_TOKEN || '';
+const YALIDINE_BASE_URL     = (process.env.YALIDINE_BASE_URL || 'https://api.guepex.app/v1').replace(/\/+$/, '');
+const YALIDINE_FROM_WILAYA  = process.env.YALIDINE_FROM_WILAYA || 'Béjaïa';            // Wilaya expéditeur (nom)
+const YALIDINE_FROM_WILAYA_ID = parseInt(process.env.YALIDINE_FROM_WILAYA_ID || '6', 10); // Wilaya expéditeur (id, pour les tarifs)
+const YALIDINE_AUTO_SYNC_MINUTES = Math.max(0, parseFloat(process.env.YALIDINE_AUTO_SYNC_MINUTES ?? '30') || 0);
+const YALIDINE_WEBHOOK_SECRET = process.env.YALIDINE_WEBHOOK_SECRET || '';
+const yalidineConfigured = () => !!(YALIDINE_API_ID && YALIDINE_API_TOKEN);
 
-let ordersFallback = [];
+const VALID_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled'];
+
+let ordersFallback = []; // lignes "orders" (même format que Supabase) quand pas de Supabase
 let productsFallback = [
   { id: 'demo-1', name: 'Kit Douche Zen', price: 1500, desc: '2 Porte-savonnettes + rangements muraux pour la salle de bain.', image_url: null, badge: null }
 ];
@@ -34,19 +41,32 @@ let adminsFallback = [
 
 app.use(compression());
 app.use(cors());
-app.use(express.json());
+// rawBody gardé pour vérifier la signature des webhooks Yalidine
+app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = buf; } }));
+
+// Fichiers serveur qui ne doivent jamais être servis au public
+app.use((req, res, next) => {
+  const p = decodeURIComponent(req.path).toLowerCase();
+  if (p === '/server.js' || p.startsWith('/config/') || p.startsWith('/scripts/') || p.startsWith('/node_modules/') ||
+      /^\/package(-lock)?\.json$/.test(p) || p.endsWith('.sql') || p.endsWith('.md') || p.startsWith('/.')) {
+    return res.status(404).send('Not found');
+  }
+  next();
+});
+
 // Cache long pour les fichiers statiques (images/css/js) — gros gain de bande passante
 // sur les visites répétées ; les .html ne sont volontairement pas mis en cache pour que
 // les mises à jour du site (prix, produits...) apparaissent immédiatement.
 app.use(express.static(path.join(__dirname), {
   setHeaders: (res, filePath) => {
     const ext = path.extname(filePath).toLowerCase();
+    const isAdmin = filePath.includes(`${path.sep}admin${path.sep}`);
     if (['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif', '.svg', '.ico'].includes(ext)) {
       res.setHeader('Cache-Control', 'public, max-age=2592000'); // 30 jours
-    } else if (['.css', '.js'].includes(ext)) {
+    } else if (['.css', '.js'].includes(ext) && !isAdmin) {
       res.setHeader('Cache-Control', 'public, max-age=86400'); // 1 jour
     } else {
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-cache'); // html + fichiers de l'admin : toujours frais
     }
   }
 }));
@@ -104,35 +124,384 @@ async function optimizeUploadedImage(file) {
   return `/assets/products/${path.basename(outPath)}`;
 }
 
-// ─── Helper Yalidine (fetch via https natif) ────────────────────────────────
-function yalidineRequest(method, endpoint, body = null) {
+// ─── Petits utilitaires ─────────────────────────────────────────────────────
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const nowIso = () => new Date().toISOString();
+function chunk(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+function toInt(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) ? n : null;
+}
+function strOrNull(v, max = 500) {
+  if (v === undefined || v === null) return null;
+  const s = String(v).trim();
+  return s ? s.slice(0, max) : null;
+}
+function userError(message, status = 400) {
+  const e = new Error(message);
+  e.status = status;
+  e.expose = true;
+  return e;
+}
+function sendError(res, err, fallback = 'Erreur serveur') {
+  if (err && err.expose) return res.status(err.status || 400).json({ message: err.message });
+  console.error(fallback, err);
+  res.status(500).json({ message: fallback });
+}
+function normTxt(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+const frCollator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+const byName = (a, b) => frCollator.compare(String(a?.name || ''), String(b?.name || ''));
+
+// Téléphone au format Yalidine : 0XXXXXXXXX
+function toLocalPhone(phone) {
+  let d = String(phone || '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1);
+  if (d.startsWith('00213')) d = '0' + d.slice(5);
+  else if (d.startsWith('213') && d.length >= 12) d = '0' + d.slice(3);
+  else if (/^[5-7]\d{8}$/.test(d)) d = '0' + d;
+  return d;
+}
+
+// Dates Yalidine ("2025-01-05 10:22:33", heure d'Algérie UTC+1) → ISO
+function yalDateToIso(s) {
+  if (!s) return null;
+  const str = String(s).trim();
+  if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$/.test(str)) {
+    const d = new Date(str.replace(' ', 'T') + '+01:00');
+    return isNaN(d) ? null : d.toISOString();
+  }
+  const d = new Date(str);
+  return isNaN(d) ? null : d.toISOString();
+}
+
+function itemsSubtotal(items) {
+  return (Array.isArray(items) ? items : []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+}
+
+function sanitizeItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, 60).map(i => {
+    const item = {
+      name: String(i?.name || '').trim().slice(0, 200),
+      price: Math.max(0, Math.round(Number(i?.price) || 0)),
+      qty: Math.max(1, Math.min(999, parseInt(i?.qty, 10) || 1))
+    };
+    if (i?.id !== undefined && i?.id !== null && i?.id !== '') item.id = String(i.id).slice(0, 80);
+    return item;
+  }).filter(i => i.name);
+}
+
+// ─── Client HTTP Yalidine (file d'attente anti-quota + retries) ─────────────
+// Yalidine limite le nombre d'appels (par seconde / minute / heure / jour).
+// Tous les appels passent par ici : ils sont espacés et automatiquement relancés
+// en cas de "429 Too Many Requests".
+const YAL_MIN_INTERVAL_MS = 260;
+let yalNextSlot = 0;
+const yalQuota = { second: null, minute: null, hour: null, day: null, updatedAt: null };
+
+function updateYalQuota(h = {}) {
+  const pick = k => (h[k] !== undefined ? parseInt(h[k], 10) : null);
+  const q = {
+    second: pick('x-second-quota-left'), minute: pick('x-minute-quota-left'),
+    hour: pick('x-hour-quota-left'), day: pick('x-day-quota-left')
+  };
+  if (Object.values(q).some(v => v !== null && !isNaN(v))) Object.assign(yalQuota, q, { updatedAt: nowIso() });
+}
+
+async function takeYalSlot() {
+  const now = Date.now();
+  let slot = Math.max(now, yalNextSlot);
+  // Quota "par minute" presque épuisé → on laisse respirer l'API
+  if (yalQuota.minute !== null && yalQuota.minute <= 1) {
+    slot = Math.max(slot, now + 15000);
+    yalQuota.minute = null;
+  }
+  yalNextSlot = slot + YAL_MIN_INTERVAL_MS;
+  if (slot > now) await sleep(slot - now);
+}
+
+function rawYalidineRequest(method, endpoint, body) {
   return new Promise((resolve, reject) => {
     const url = new URL(YALIDINE_BASE_URL + endpoint);
-    const options = {
-      hostname: url.hostname,
-      path: url.pathname + url.search,
-      method,
-      headers: {
-        'X-API-ID': YALIDINE_API_ID,
-        'X-API-TOKEN': YALIDINE_API_TOKEN,
-        'Content-Type': 'application/json'
-      }
+    const payload = body != null ? JSON.stringify(body) : null;
+    const headers = {
+      'X-API-ID': YALIDINE_API_ID,
+      'X-API-TOKEN': YALIDINE_API_TOKEN,
+      'Accept': 'application/json'
     };
-    const req = https.request(options, (res) => {
+    if (payload) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
+    const req = https.request({
+      hostname: url.hostname, port: url.port || 443,
+      path: url.pathname + url.search, method, headers, timeout: 30000
+    }, (res) => {
       let data = '';
-      res.on('data', chunk => data += chunk);
+      res.setEncoding('utf8');
+      res.on('data', c => { data += c; });
       res.on('end', () => {
-        try { resolve({ status: res.statusCode, body: JSON.parse(data) }); }
-        catch { resolve({ status: res.statusCode, body: data }); }
+        updateYalQuota(res.headers);
+        let parsed = data;
+        try { parsed = data ? JSON.parse(data) : null; } catch { /* réponse non JSON */ }
+        resolve({ status: res.statusCode, body: parsed, headers: res.headers });
       });
     });
+    req.on('timeout', () => req.destroy(new Error('délai dépassé (30s)')));
     req.on('error', reject);
-    if (body) req.write(JSON.stringify(body));
+    if (payload) req.write(payload);
     req.end();
   });
 }
 
-// ─── Helpers Supabase ───────────────────────────────────────────────────────
+async function yalidineRequest(method, endpoint, body = null, { retries = 3 } = {}) {
+  if (!yalidineConfigured()) {
+    return { status: 503, body: { message: 'Yalidine non configuré (YALIDINE_API_ID / YALIDINE_API_TOKEN manquants)' }, headers: {} };
+  }
+  for (let attempt = 0; ; attempt++) {
+    await takeYalSlot();
+    let result;
+    try {
+      result = await rawYalidineRequest(method, endpoint, body);
+    } catch (err) {
+      if (method === 'GET' && attempt < 2) { await sleep(1000 * (attempt + 1)); continue; }
+      throw err;
+    }
+    if (result.status === 429 && attempt < retries) {
+      await sleep([2000, 6000, 15000][attempt] || 15000);
+      continue;
+    }
+    if (result.status >= 500 && method === 'GET' && attempt < 1) { await sleep(1500); continue; }
+    return result;
+  }
+}
+
+function yalError(result, fallback) {
+  const b = result?.body;
+  if (b && typeof b === 'object') {
+    const m = b.message || b.error?.message || (typeof b.error === 'string' ? b.error : null);
+    if (m) return String(m);
+  }
+  if (typeof b === 'string' && b.length && b.length < 300 && !/<html/i.test(b)) return b;
+  if (result?.status === 401 || result?.status === 403) return 'Identifiants API Yalidine refusés (vérifie YALIDINE_API_ID / TOKEN)';
+  if (result?.status === 429) return 'Quota Yalidine dépassé, réessaie dans une minute';
+  return fallback;
+}
+
+// Les réponses Yalidine "objet unique" sont souvent enveloppées : { data: [ {...} ] }
+function unwrapOne(body) {
+  if (!body || typeof body !== 'object') return null;
+  if (Array.isArray(body)) return body[0] || null;
+  if (Array.isArray(body.data)) return body.data[0] || null;
+  if (body.data && typeof body.data === 'object') return body.data;
+  return body;
+}
+
+// Récupère toutes les pages d'une liste Yalidine ({ has_more, data: [...] })
+async function yalidineGetAll(endpoint, maxPages = 40) {
+  const sep = endpoint.includes('?') ? '&' : '?';
+  let all = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const r = await yalidineRequest('GET', page > 1 ? `${endpoint}${sep}page=${page}` : endpoint);
+    if (r.status !== 200 || !r.body || typeof r.body !== 'object') {
+      throw userError(yalError(r, `Erreur Yalidine (HTTP ${r.status})`), r.status === 404 ? 404 : 502);
+    }
+    const list = Array.isArray(r.body.data) ? r.body.data : (Array.isArray(r.body) ? r.body : []);
+    all = all.concat(list);
+    if (!r.body.has_more || !list.length) break;
+  }
+  return all;
+}
+
+// ─── Cache des données de référence (wilayas, communes, bureaux, tarifs) ────
+// Ces données changent rarement : on les garde en mémoire 12h. Ça économise le
+// quota Yalidine (chaque visiteur du panier en déclenchait avant) et accélère le site.
+const REF_TTL = 12 * 3600 * 1000;
+const FEES_TTL = 6 * 3600 * 1000;
+const refCache = new Map();
+const refInflight = new Map();
+
+async function cachedRef(key, ttl, loader) {
+  const hit = refCache.get(key);
+  if (hit && hit.exp > Date.now()) return hit.value;
+  if (refInflight.has(key)) return refInflight.get(key);
+  const p = (async () => {
+    try {
+      const value = await loader();
+      refCache.set(key, { value, exp: Date.now() + ttl });
+      return value;
+    } catch (err) {
+      if (hit) return hit.value; // données périmées plutôt que rien
+      throw err;
+    } finally {
+      refInflight.delete(key);
+    }
+  })();
+  refInflight.set(key, p);
+  return p;
+}
+
+const getWilayas  = () => cachedRef('wilayas', REF_TTL, async () => (await yalidineGetAll('/wilayas/')).sort(byName));
+const getCommunes = (wid) => cachedRef(`communes:${wid}`, REF_TTL, async () => (await yalidineGetAll(`/communes/?wilaya_id=${wid}`)).sort(byName));
+const getCenters  = (wid) => cachedRef(`centers:${wid || 'all'}`, REF_TTL, async () =>
+  (await yalidineGetAll(wid ? `/centers/?wilaya_id=${wid}` : '/centers/'))
+    .sort((a, b) => byName(a, b) || frCollator.compare(String(a.commune_name || ''), String(b.commune_name || ''))));
+const getFees = (from, to) => cachedRef(`fees:${from}:${to}`, FEES_TTL, async () => {
+  const r = await yalidineRequest('GET', `/fees/?from_wilaya_id=${from}&to_wilaya_id=${to}`);
+  if (r.status !== 200 || !r.body || typeof r.body !== 'object') throw userError(yalError(r, 'Tarifs Yalidine indisponibles'), 502);
+  return r.body;
+});
+async function getCenter(centerId) {
+  const id = toInt(centerId);
+  if (!id) return null;
+  for (const [key, entry] of refCache) {
+    if (key.startsWith('centers:') && Array.isArray(entry.value)) {
+      const c = entry.value.find(x => Number(x.center_id) === id);
+      if (c) return c;
+    }
+  }
+  return cachedRef(`center:${id}`, REF_TTL, async () => {
+    const r = await yalidineRequest('GET', `/centers/${id}`);
+    const c = r.status === 200 ? unwrapOne(r.body) : null;
+    if (!c || !c.commune_name) throw userError(yalError(r, `Bureau Yalidine ${id} introuvable`), 404);
+    return c;
+  });
+}
+
+// ─── Statuts Yalidine ────────────────────────────────────────────────────────
+// Groupes : preparation | transit | delivery | problem | delivered | returned
+function yalStatusGroup(status) {
+  const s = normTxt(status);
+  if (!s) return 'unknown';
+  if (s === 'livre') return 'delivered';
+  if (s.startsWith('retour') || s.includes('echec livraison') || s.includes('echange echoue')) return 'returned';
+  if (['en preparation', 'pas encore expedie', 'pas encore ramasse', 'pret a expedier', 'a verifier'].includes(s)) return 'preparation';
+  if (['sorti en livraison', 'pret pour livreur', 'en attente du client'].includes(s)) return 'delivery';
+  if (['tentative echouee', 'en alerte', 'bloque', 'en attente'].includes(s)) return 'problem';
+  return 'transit';
+}
+function isFinalYalStatus(status) {
+  const s = normTxt(status);
+  return s === 'livre' || s === 'retourne au vendeur' || s === 'echange echoue';
+}
+function mapToOrderStatus(yalStatus, current) {
+  const g = yalStatusGroup(yalStatus);
+  if (g === 'delivered') return 'delivered';
+  if (g === 'returned') return 'returned';
+  if (g === 'unknown') return current;
+  if (current === 'cancelled' || current === 'delivered' || current === 'returned') return current;
+  return 'shipped';
+}
+
+// ─── Réglages (stockés dans Supabase : table app_settings) ───────────────────
+const DEFAULT_SETTINGS = {
+  shop_name: 'Nidly',
+  admin_whatsapp: '213551901977',
+  tracking_url: '',
+  wa_templates: {
+    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏",
+    shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
+    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
+    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {total} DA.",
+    no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
+    custom: "Bonjour {prenom}, "
+  },
+  parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
+  calculator: {
+    mini:     { XL: 1, L: 2, M: 3 },
+    standard: { XL: 2, L: 4, M: 5 },
+    mega:     { XL: 4, L: 8, M: 10 },
+    carton:   { XL: 21, L: 36, M: 48 },
+    exclude_test_name: 'zineddine yessad'
+  }
+};
+let settingsFallback = {};
+let settingsCache = null;
+let settingsPersisted = !!supabase;
+
+function isPlainObject(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+function deepMerge(base, extra) {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(extra || {})) {
+    out[k] = isPlainObject(v) && isPlainObject(base[k]) ? deepMerge(base[k], v) : v;
+  }
+  return out;
+}
+
+async function getSettings() {
+  if (settingsCache && settingsCache.exp > Date.now()) return settingsCache.value;
+  let stored = settingsFallback;
+  if (supabase) {
+    const { data, error } = await supabase.from('app_settings').select('value').eq('key', 'admin').maybeSingle();
+    if (!error) { settingsPersisted = true; if (data?.value) stored = data.value; }
+    else settingsPersisted = false;
+  }
+  const value = deepMerge(DEFAULT_SETTINGS, stored || {});
+  settingsCache = { value, exp: Date.now() + 60000 };
+  return value;
+}
+
+function sanitizeSettings(input) {
+  const s = {};
+  if (!isPlainObject(input)) return s;
+  if (input.shop_name !== undefined) s.shop_name = String(input.shop_name || '').slice(0, 60);
+  if (input.admin_whatsapp !== undefined) s.admin_whatsapp = String(input.admin_whatsapp || '').replace(/[^\d]/g, '').slice(0, 15);
+  if (input.tracking_url !== undefined) s.tracking_url = String(input.tracking_url || '').trim().slice(0, 300);
+  if (isPlainObject(input.wa_templates)) {
+    s.wa_templates = {};
+    for (const [k, v] of Object.entries(input.wa_templates)) {
+      if (/^[a-z_]{1,30}$/.test(k)) s.wa_templates[k] = String(v ?? '').slice(0, 2000);
+    }
+  }
+  const num = (v, def, max = 10000) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : def; };
+  if (isPlainObject(input.parcel_defaults)) {
+    const p = input.parcel_defaults, d = DEFAULT_SETTINGS.parcel_defaults;
+    s.parcel_defaults = {
+      weight: num(p.weight, d.weight, 150), length: num(p.length, d.length, 300),
+      width: num(p.width, d.width, 300), height: num(p.height, d.height, 300),
+      do_insurance: p.do_insurance !== false, freeshipping: !!p.freeshipping
+    };
+  }
+  if (isPlainObject(input.calculator)) {
+    const c = input.calculator;
+    s.calculator = {};
+    for (const k of ['mini', 'standard', 'mega', 'carton']) {
+      if (isPlainObject(c[k])) {
+        const def = DEFAULT_SETTINGS.calculator[k];
+        s.calculator[k] = { XL: num(c[k].XL, def.XL, 999), L: num(c[k].L, def.L, 999), M: num(c[k].M, def.M, 999) };
+        if (k === 'carton') for (const sz of ['XL', 'L', 'M']) s.calculator[k][sz] = Math.max(1, s.calculator[k][sz]);
+      }
+    }
+    if (c.exclude_test_name !== undefined) s.calculator.exclude_test_name = String(c.exclude_test_name || '').slice(0, 80);
+  }
+  return s;
+}
+
+async function saveSettings(input) {
+  const current = await getSettings();
+  const merged = deepMerge(current, sanitizeSettings(input));
+  if (supabase) {
+    const { error } = await supabase.from('app_settings')
+      .upsert({ key: 'admin', value: merged, updated_at: nowIso() }, { onConflict: 'key' });
+    settingsPersisted = !error;
+    if (error) {
+      console.warn('⚠️  Réglages non sauvegardés en base (table app_settings manquante ?) :', error.message);
+      settingsFallback = merged;
+    }
+  } else {
+    settingsFallback = merged;
+  }
+  settingsCache = { value: merged, exp: Date.now() + 60000 };
+  return merged;
+}
+
+// ─── Helpers Supabase : produits / lots ─────────────────────────────────────
 async function getProducts() {
   if (supabase) {
     const { data, error } = await supabase.from('products').select('*').order('created_at');
@@ -255,9 +624,165 @@ async function deleteLot(id) {
   return true;
 }
 
+// ─── Couche données : commandes ─────────────────────────────────────────────
+// Colonnes ajoutées par supabase-migration-yalidine.sql. Si la migration n'a pas
+// encore été exécutée, on les retire automatiquement des mises à jour pour que
+// le site continue de fonctionner (en mode "dégradé").
+const OPTIONAL_ORDER_COLUMNS = [
+  'yalidine_status_date', 'yalidine_status_reason', 'yalidine_data', 'yalidine_history',
+  'yalidine_synced_at', 'yalidine_delivery_fee', 'updated_at'
+];
+let schemaWarningShown = false;
+let schemaStatus = { checked: false, ordersColumnsOk: null, settingsTableOk: null };
+
+async function checkSchema() {
+  if (!supabase) { schemaStatus = { checked: true, ordersColumnsOk: true, settingsTableOk: true }; return schemaStatus; }
+  const a = await supabase.from('orders')
+    .select('id, yalidine_status_date, yalidine_status_reason, yalidine_data, yalidine_history, yalidine_synced_at, yalidine_delivery_fee').limit(1);
+  const b = await supabase.from('app_settings').select('key').limit(1);
+  schemaStatus = { checked: true, ordersColumnsOk: !a.error, settingsTableOk: !b.error };
+  return schemaStatus;
+}
+
+function rowToOrder(o) {
+  const yd = isPlainObject(o.yalidine_data) ? o.yalidine_data : null;
+  return {
+    id: o.id,
+    status: o.status || 'pending',
+    items: Array.isArray(o.items) ? o.items : [],
+    customer: { name: o.customer_name || '', phone: o.customer_phone || '', address: o.customer_address || '' },
+    wilaya_id: o.wilaya_id ?? null,
+    commune_id: o.commune_id ?? null,
+    wilaya_name: o.wilaya_name || null,
+    commune_name: o.commune_name || null,
+    stopdesk_id: o.stopdesk_id || null,
+    stopdesk_name: o.stopdesk_name || null,
+    shipping_price: Number(o.shipping_price) || 0,
+    shipping_type: o.shipping_type || 'desk',
+    total_amount: o.total_amount != null ? Number(o.total_amount) : itemsSubtotal(o.items) + (Number(o.shipping_price) || 0),
+    notes: o.notes || null,
+    yalidine_tracking: o.yalidine_tracking || null,
+    yalidine_label: o.yalidine_label || null,
+    yalidine_import_id: o.yalidine_import_id || null,
+    yalidine_status: o.yalidine_status || null,
+    yalidine_status_date: o.yalidine_status_date || yalDateToIso(yd?.date_last_status) || null,
+    yalidine_status_reason: o.yalidine_status_reason || null,
+    yalidine_synced_at: o.yalidine_synced_at || null,
+    yalidine_info: yd ? {
+      current_center: yd.current_center_name || null,
+      current_wilaya: yd.current_wilaya_name || null,
+      current_commune: yd.current_commune_name || null,
+      payment_status: yd.payment_status || null,
+      delivery_fee: yd.delivery_fee ?? o.yalidine_delivery_fee ?? null,
+      price: yd.price ?? null,
+      freeshipping: yd.freeshipping ?? null,
+      date_creation: yalDateToIso(yd.date_creation),
+      date_expedition: yalDateToIso(yd.date_expedition),
+      stopdesk_name: yd.stopdesk_name || null
+    } : null,
+    createdAt: o.created_at,
+    updatedAt: o.updated_at || null
+  };
+}
+
+async function dbGetOrderRow(id) {
+  if (supabase) {
+    const { data, error } = await supabase.from('orders').select('*').eq('id', id).maybeSingle();
+    if (error) {
+      if (/invalid input syntax/i.test(error.message || '')) return null; // id mal formé
+      throw error;
+    }
+    return data || null;
+  }
+  return ordersFallback.find(o => String(o.id) === String(id)) || null;
+}
+
+async function dbListOrderRows({ limit = 500, ids = null, trackings = null, tracked = false } = {}) {
+  if (supabase) {
+    if (ids || trackings) {
+      const values = (ids || trackings).map(String);
+      const col = ids ? 'id' : 'yalidine_tracking';
+      let rows = [];
+      for (const part of chunk(values, 100)) {
+        const { data, error } = await supabase.from('orders').select('*').in(col, part);
+        if (error) throw error;
+        rows = rows.concat(data || []);
+      }
+      return rows;
+    }
+    let q = supabase.from('orders').select('*').order('created_at', { ascending: false });
+    if (tracked) q = q.not('yalidine_tracking', 'is', null);
+    const { data, error } = await q.limit(limit);
+    if (error) throw error;
+    return data || [];
+  }
+  let rows = [...ordersFallback].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  if (ids) { const set = new Set(ids.map(String)); rows = rows.filter(r => set.has(String(r.id))); }
+  if (trackings) { const set = new Set(trackings.map(String)); rows = rows.filter(r => set.has(String(r.yalidine_tracking))); }
+  if (tracked) rows = rows.filter(r => r.yalidine_tracking);
+  return rows.slice(0, limit);
+}
+
+async function dbInsertOrderRow(row) {
+  if (supabase) {
+    const { data, error } = await supabase.from('orders').insert(row).select().single();
+    if (error) throw error;
+    return data;
+  }
+  const full = { id: 'ord-' + Date.now() + '-' + Math.round(Math.random() * 1e4), created_at: nowIso(), ...row };
+  ordersFallback.push(full);
+  return full;
+}
+
+async function dbUpdateOrderRow(id, patch) {
+  if (!supabase) {
+    const row = ordersFallback.find(o => String(o.id) === String(id));
+    if (!row) return null;
+    Object.assign(row, patch);
+    return row;
+  }
+  let payload = { ...patch };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (!Object.keys(payload).length) return dbGetOrderRow(id);
+    const { data, error } = await supabase.from('orders').update(payload).eq('id', id).select().maybeSingle();
+    if (!error) return data;
+    const msg = `${error.code || ''} ${error.message || ''}`;
+    if (/PGRST204|column|schema cache/i.test(msg)) {
+      const stripped = Object.fromEntries(Object.entries(payload).filter(([k]) => !OPTIONAL_ORDER_COLUMNS.includes(k)));
+      if (Object.keys(stripped).length === Object.keys(payload).length) throw error;
+      if (!schemaWarningShown) {
+        console.warn('⚠️  Colonnes Yalidine manquantes dans "orders" → exécute supabase-migration-yalidine.sql dans Supabase');
+        schemaWarningShown = true;
+      }
+      payload = stripped;
+      continue;
+    }
+    if ((error.code === '23514' || /check constraint/i.test(msg)) && payload.status === 'returned') {
+      console.warn('⚠️  Le statut "returned" est bloqué par une contrainte SQL → exécute supabase-migration-yalidine.sql');
+      const { status, ...rest } = payload;
+      payload = rest;
+      continue;
+    }
+    throw error;
+  }
+  throw new Error('Mise à jour de la commande impossible');
+}
+
+async function dbDeleteOrderRow(id) {
+  if (supabase) {
+    const { error } = await supabase.from('orders').delete().eq('id', id);
+    if (error) throw error;
+    return true;
+  }
+  const idx = ordersFallback.findIndex(o => String(o.id) === String(id));
+  if (idx === -1) return false;
+  ordersFallback.splice(idx, 1);
+  return true;
+}
+
 function computeStats(orders) {
   const REVENUE_STATUSES = new Set(['confirmed', 'shipped', 'delivered']);
-  const ordersByStatus = { pending: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0 };
+  const ordersByStatus = { pending: 0, confirmed: 0, shipped: 0, delivered: 0, returned: 0, cancelled: 0 };
   let totalRevenue = 0;
   let revenueCount = 0;
   let yalidineShippedCount = 0;
@@ -269,7 +794,7 @@ function computeStats(orders) {
     const status = o.status || 'pending';
     if (ordersByStatus[status] !== undefined) ordersByStatus[status]++;
     const items = Array.isArray(o.items) ? o.items : [];
-    const subtotal = items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+    const subtotal = itemsSubtotal(items);
     const total = o.total_amount != null ? Number(o.total_amount) : subtotal + Number(o.shipping_price || 0);
 
     if (REVENUE_STATUSES.has(status)) { totalRevenue += total; revenueCount++; }
@@ -320,107 +845,337 @@ function computeStats(orders) {
   };
 }
 
-async function getOrders() {
-  if (supabase) {
-    // Simple select — wilaya_name et commune_name sont maintenant des colonnes directes
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(130);
+// ─── Yalidine : construction / création / mise à jour des colis ─────────────
+async function buildParcelPayload(row, opts = {}, { forUpdate = false } = {}) {
+  const settings = await getSettings();
+  const d = settings.parcel_defaults || {};
+  const fullName = String(row.customer_name || '').trim().replace(/\s+/g, ' ');
+  const parts = fullName.split(' ').filter(Boolean);
+  const firstname = parts[0] || 'Client';
+  const familyname = parts.slice(1).join(' ') || '-';
 
-    if (error) { console.error('Erreur getOrders:', error); return []; }
+  const items = Array.isArray(row.items) ? row.items : [];
+  const productList = items.map(i => `${i.name} x${i.qty}`).join(', ').slice(0, 250) || 'Produit';
+  const shipping = Number(row.shipping_price) || 0;
+  const total = row.total_amount != null ? Number(row.total_amount) : itemsSubtotal(items) + shipping;
+  // "price" = montant des articles encaissé par le livreur (les frais de livraison
+  // sont ajoutés par Yalidine sauf si freeshipping = true)
+  const price = Math.max(0, Math.round(opts.price !== undefined && opts.price !== '' && opts.price !== null ? Number(opts.price) : total - shipping));
 
-    return (data || []).map(o => ({
-      id: o.id,
-      status: o.status,
-      items: o.items,
-      customer: { name: o.customer_name, phone: o.customer_phone, address: o.customer_address },
-      wilaya_id:    o.wilaya_id,
-      commune_id:   o.commune_id,
-      wilaya_name:  o.wilaya_name  || null,
-      commune_name: o.commune_name || null,
-      stopdesk_id:   o.stopdesk_id   || null,
-      stopdesk_name: o.stopdesk_name || null,
-      shipping_price:  o.shipping_price,
-      shipping_type:   o.shipping_type,
-      total_amount:    o.total_amount,
-      notes:           o.notes,
-      yalidine_tracking:  o.yalidine_tracking  || null,
-      yalidine_label:     o.yalidine_label     || null,
-      yalidine_import_id: o.yalidine_import_id || null,
-      yalidine_status:    o.yalidine_status    || null,
-      createdAt: o.created_at
-    }));
+  const isStopdesk = opts.is_stopdesk !== undefined ? !!opts.is_stopdesk : row.shipping_type !== 'maison';
+  const stopdeskId = isStopdesk ? toInt(opts.stopdesk_id ?? row.stopdesk_id) : null;
+  if (isStopdesk && !stopdeskId) throw userError('Bureau stop desk manquant — clique sur « Modifier » pour choisir un bureau.');
+
+  let toWilaya = String(opts.to_wilaya_name || row.wilaya_name || '').trim();
+  let toCommune = String(opts.to_commune_name || row.commune_name || '').trim();
+  if (isStopdesk) {
+    // La commune doit être celle du bureau, sinon Yalidine refuse
+    // ("stopdesk_id does not belong to to_commune_name")
+    try {
+      const center = await getCenter(stopdeskId);
+      if (center?.commune_name) {
+        toCommune = center.commune_name;
+        toWilaya = center.wilaya_name || toWilaya;
+      }
+    } catch (e) { console.warn('Bureau Yalidine introuvable :', e.message); }
   }
-  return ordersFallback.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-}
-async function createOrder(orderData) {
-  if (supabase) {
-    const subtotal = orderData.items.reduce((sum, item) => sum + (item.price * item.qty), 0);
-    const shippingPrice = orderData.shipping_price || 0;
-    const total = subtotal + shippingPrice;
+  if (!toWilaya || !toCommune) throw userError('Wilaya ou commune manquante — clique sur « Modifier » pour la compléter.');
 
-    const { data, error } = await supabase.from('orders').insert({
-      status: 'pending',
-      customer_name:    orderData.customer.name,
-      customer_phone:   orderData.customer.phone,
-      customer_address: orderData.customer.address,
-      wilaya_id:        orderData.wilaya_id    || null,
-      commune_id:       orderData.commune_id   || null,
-      wilaya_name:      orderData.wilaya_name  || null,
-      commune_name:     orderData.commune_name || null,
-      stopdesk_id:      orderData.stopdesk_id  || null,
-      stopdesk_name:    orderData.stopdesk_name|| null,
-      shipping_price:   shippingPrice,
-      shipping_type:    orderData.shipping_type || 'desk',
-      total_amount:     total,
-      items:            orderData.items,
-      notes:            orderData.notes        || null
-    }).select().single();
+  const phone = toLocalPhone(row.customer_phone);
+  if (!/^0\d{8,9}$/.test(phone)) throw userError(`Numéro de téléphone invalide (${row.customer_phone || 'vide'})`);
 
-    if (!error && data) {
-      return {
-        id: data.id, status: data.status, items: data.items,
-        customer: { name: data.customer_name, phone: data.customer_phone, address: data.customer_address },
-        wilaya_id: data.wilaya_id, commune_id: data.commune_id,
-        shipping_price: data.shipping_price, shipping_type: data.shipping_type,
-        total_amount: data.total_amount, notes: data.notes, createdAt: data.created_at
-      };
-    }
-    if (error) console.error('Erreur createOrder:', error);
-  }
-
-  const order = {
-    id: 'ord-' + Date.now(), status: 'pending',
-    items: orderData.items,
-    customer: orderData.customer || { name: '', phone: '', address: '' },
-    createdAt: new Date().toISOString()
+  const num = (v, def) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? n : def; };
+  const payload = {
+    firstname,
+    familyname,
+    contact_phone: phone,
+    address: String(row.customer_address || '').trim() || (isStopdesk ? (row.stopdesk_name || 'Stop desk') : toCommune),
+    to_commune_name: toCommune,
+    to_wilaya_name: toWilaya,
+    product_list: productList,
+    price,
+    do_insurance: opts.do_insurance !== undefined ? !!opts.do_insurance : d.do_insurance !== false,
+    declared_value: Math.round(num(opts.declared_value, 0) || price),
+    length: num(opts.length, num(d.length, 0)),
+    width: num(opts.width, num(d.width, 0)),
+    height: num(opts.height, num(d.height, 0)),
+    weight: num(opts.weight, num(d.weight, 0)),
+    freeshipping: opts.freeshipping !== undefined ? !!opts.freeshipping : !!d.freeshipping,
+    is_stopdesk: isStopdesk,
+    has_exchange: !!opts.has_exchange
   };
-  ordersFallback.push(order);
-  return order;
-}
-
-async function updateOrderStatus(orderId, status) {
-  if (supabase) {
-    const { data, error } = await supabase.from('orders')
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq('id', orderId).select().single();
-    if (!error && data) {
-      return {
-        id: data.id, status: data.status, items: data.items,
-        customer: { name: data.customer_name, phone: data.customer_phone, address: data.customer_address },
-        createdAt: data.created_at
-      };
-    }
-    return null;
+  if (isStopdesk) payload.stopdesk_id = stopdeskId;
+  if (payload.has_exchange) payload.product_to_collect = String(opts.product_to_collect || '').slice(0, 250) || 'Échange';
+  if (!forUpdate) {
+    payload.order_id = String(row.id).slice(0, 64);
+    payload.from_wilaya_name = YALIDINE_FROM_WILAYA;
+    // Autorisation d'ouverture du colis : le client peut ouvrir le colis avant de payer
+    payload.opening_decision = 'accept';
   }
-  const order = ordersFallback.find(o => o.id === orderId);
-  if (order) { order.status = status; return order; }
-  return null;
+  return payload;
 }
 
-// ─── API Wilayas & Communes → supprimés, utiliser /api/yalidine/wilayas et /api/yalidine/communes/:id
+async function createParcelsForRows(rows, opts = {}) {
+  const results = [];
+  const prepared = [];
+  for (const row of rows) {
+    try {
+      prepared.push({ row, parcel: await buildParcelPayload(row, opts) });
+    } catch (err) {
+      results.push({ order_id: row.id, ok: false, message: err.message });
+    }
+  }
+  for (const part of chunk(prepared, 25)) {
+    let r;
+    try {
+      r = await yalidineRequest('POST', '/parcels/', part.map(p => p.parcel));
+    } catch (err) {
+      part.forEach(p => results.push({ order_id: p.row.id, ok: false, message: 'Connexion Yalidine impossible : ' + err.message }));
+      continue;
+    }
+    const body = r.body && typeof r.body === 'object' ? r.body : {};
+    for (const p of part) {
+      const key = p.parcel.order_id;
+      let pr = body[key];
+      if (!pr && Array.isArray(body)) pr = body.find(x => x && String(x.order_id) === key);
+      if (!pr && part.length === 1 && !Array.isArray(body)) {
+        pr = Object.values(body).find(v => v && typeof v === 'object' && 'success' in v);
+      }
+      if (pr && pr.success && pr.tracking) {
+        const patch = {
+          yalidine_tracking: pr.tracking,
+          yalidine_label: pr.label || null,
+          yalidine_import_id: pr.import_id ?? null,
+          yalidine_status: 'En préparation',
+          yalidine_status_date: nowIso(),
+          yalidine_status_reason: null,
+          status: 'shipped',
+          updated_at: nowIso()
+        };
+        let saved = true;
+        try { await dbUpdateOrderRow(p.row.id, patch); }
+        catch (e) {
+          saved = false;
+          console.error(`❌ Colis ${pr.tracking} créé chez Yalidine mais NON enregistré pour la commande ${p.row.id} :`, e);
+        }
+        results.push({
+          order_id: p.row.id, ok: true, tracking: pr.tracking, label: pr.label || null,
+          labels: pr.labels || null, import_id: pr.import_id ?? null, saved,
+          ...(saved ? {} : { message: `Colis créé (${pr.tracking}) mais pas enregistré en base — note le tracking !` })
+        });
+      } else {
+        results.push({
+          order_id: p.row.id, ok: false,
+          message: (pr && pr.message) || yalError(r, `Erreur Yalidine (HTTP ${r.status})`)
+        });
+      }
+    }
+  }
+  return results;
+}
+
+// Applique les données d'un colis Yalidine à une commande → patch BDD
+function parcelPatch(row, parcel, history) {
+  const newStatus = mapToOrderStatus(parcel.last_status, row.status);
+  const patch = {
+    yalidine_status: parcel.last_status || row.yalidine_status || null,
+    yalidine_status_date: yalDateToIso(parcel.date_last_status),
+    yalidine_data: parcel,
+    yalidine_synced_at: nowIso()
+  };
+  const fee = parseFloat(parcel.delivery_fee);
+  if (Number.isFinite(fee)) patch.yalidine_delivery_fee = fee;
+  if (parcel.label) patch.yalidine_label = parcel.label;
+  if (newStatus && newStatus !== row.status) { patch.status = newStatus; patch.updated_at = nowIso(); }
+  if (Array.isArray(history)) {
+    patch.yalidine_history = history.slice(0, 80);
+    const latest = history.find(h => normTxt(h.status) === normTxt(parcel.last_status)) || history[0];
+    patch.yalidine_status_reason = latest?.reason || null;
+  }
+  return patch;
+}
+
+function sortHistory(list) {
+  const t = (h) => new Date(yalDateToIso(h.date_status) || 0).getTime();
+  return [...list].sort((a, b) => t(b) - t(a));
+}
+
+async function fetchParcelsByTrackings(trackings) {
+  const map = new Map();
+  for (const part of chunk([...new Set(trackings.map(String))], 50)) {
+    const list = await yalidineGetAll(`/parcels/?tracking=${part.map(encodeURIComponent).join(',')}`, 5);
+    for (const p of list) if (p?.tracking) map.set(String(p.tracking), p);
+  }
+  return map;
+}
+
+async function fetchHistoriesByTrackings(trackings) {
+  const map = new Map();
+  for (const part of chunk([...new Set(trackings.map(String))], 20)) {
+    const list = await yalidineGetAll(`/histories/?tracking=${part.map(encodeURIComponent).join(',')}`, 10);
+    for (const h of list) {
+      const t = String(h?.tracking || '');
+      if (!t) continue;
+      if (!map.has(t)) map.set(t, []);
+      map.get(t).push(h);
+    }
+  }
+  for (const [t, arr] of map) map.set(t, sortHistory(arr));
+  return map;
+}
+
+async function fetchHistory(tracking) {
+  try {
+    return sortHistory(await yalidineGetAll(`/histories/${encodeURIComponent(tracking)}`, 5));
+  } catch {
+    const m = await fetchHistoriesByTrackings([tracking]);
+    return m.get(String(tracking)) || [];
+  }
+}
+
+async function refreshOrderFromYalidine(row) {
+  const tracking = row.yalidine_tracking;
+  const r = await yalidineRequest('GET', `/parcels/${encodeURIComponent(tracking)}`);
+  if (r.status === 404) throw userError('Colis introuvable chez Yalidine (supprimé ?)', 404);
+  if (r.status !== 200) throw userError(yalError(r, `Erreur Yalidine (HTTP ${r.status})`), 502);
+  const parcel = unwrapOne(r.body);
+  if (!parcel || !parcel.tracking) throw userError('Colis introuvable chez Yalidine', 404);
+  let history = [];
+  try { history = await fetchHistory(tracking); } catch (e) { console.warn('Historique Yalidine indisponible :', e.message); }
+  const updated = await dbUpdateOrderRow(row.id, parcelPatch(row, parcel, history));
+  return { parcel, history, row: updated || row };
+}
+
+async function pushOrderToYalidine(row, opts = {}) {
+  if (!row.yalidine_tracking) return { ok: false, message: 'Pas de colis Yalidine pour cette commande' };
+  if (!yalidineConfigured()) return { ok: false, message: 'Yalidine non configuré' };
+  let payload;
+  try { payload = await buildParcelPayload(row, opts, { forUpdate: true }); }
+  catch (err) { return { ok: false, message: err.message }; }
+  const r = await yalidineRequest('PATCH', `/parcels/${encodeURIComponent(row.yalidine_tracking)}`, payload);
+  if (r.status < 200 || r.status >= 300) {
+    return {
+      ok: false,
+      message: yalError(r, `Yalidine a refusé la modification (HTTP ${r.status}). Un colis n'est modifiable que tant qu'il est « En préparation ».`)
+    };
+  }
+  let refreshed = null;
+  try { refreshed = (await refreshOrderFromYalidine(row)).row; } catch { /* on garde la réponse PATCH */ }
+  return { ok: true, message: 'Colis mis à jour chez Yalidine', row: refreshed };
+}
+
+// ─── Synchronisation des statuts Yalidine ────────────────────────────────────
+const syncState = { running: false, lastRun: null, lastSource: null, lastResult: null, lastError: null };
+
+async function syncOrderRows(rows) {
+  const tracked = rows.filter(r => r.yalidine_tracking);
+  const result = { checked: tracked.length, updated: 0, changes: [], not_found: [], errors: [] };
+  if (!tracked.length) return result;
+
+  const parcels = await fetchParcelsByTrackings(tracked.map(r => r.yalidine_tracking));
+  const toUpdate = [];
+  for (const row of tracked) {
+    const parcel = parcels.get(String(row.yalidine_tracking));
+    if (!parcel) { result.not_found.push({ order_id: row.id, tracking: row.yalidine_tracking }); continue; }
+    const prevDate = isPlainObject(row.yalidine_data) ? row.yalidine_data.date_last_status : undefined;
+    const statusChanged = (parcel.last_status || null) !== (row.yalidine_status || null);
+    const dateChanged = prevDate !== undefined && String(prevDate || '') !== String(parcel.date_last_status || '');
+    const orderStatusChanged = mapToOrderStatus(parcel.last_status, row.status) !== row.status;
+    if (statusChanged || dateChanged || orderStatusChanged || !row.yalidine_data) toUpdate.push({ row, parcel });
+  }
+
+  let histories = new Map();
+  if (toUpdate.length) {
+    try { histories = await fetchHistoriesByTrackings(toUpdate.map(u => u.row.yalidine_tracking)); }
+    catch (e) { result.errors.push('Historiques : ' + e.message); }
+  }
+
+  for (const { row, parcel } of toUpdate) {
+    const history = histories.get(String(row.yalidine_tracking));
+    const patch = parcelPatch(row, parcel, history);
+    const before = { yal: row.yalidine_status || null, status: row.status };
+    try {
+      await dbUpdateOrderRow(row.id, patch);
+      result.updated++;
+      if ((parcel.last_status || null) !== before.yal || (patch.status && patch.status !== before.status)) {
+        result.changes.push({
+          order_id: row.id, name: row.customer_name, tracking: row.yalidine_tracking,
+          from: before.yal, to: parcel.last_status || null,
+          status: patch.status || before.status, reason: patch.yalidine_status_reason || null
+        });
+      }
+    } catch (e) {
+      result.errors.push(`${row.yalidine_tracking} : ${e.message}`);
+    }
+  }
+  return result;
+}
+
+async function runSync(rows, source) {
+  if (syncState.running) throw userError('Une synchronisation est déjà en cours, réessaie dans quelques secondes.', 409);
+  syncState.running = true;
+  const started = Date.now();
+  try {
+    const result = await syncOrderRows(rows);
+    result.duration_ms = Date.now() - started;
+    syncState.lastRun = nowIso();
+    syncState.lastSource = source;
+    syncState.lastResult = { checked: result.checked, updated: result.updated, changes: result.changes.length, not_found: result.not_found.length, errors: result.errors.length };
+    syncState.lastError = null;
+    if (source !== 'manuel' && result.changes.length) console.log(`🔄 Sync Yalidine (${source}) : ${result.changes.length} changement(s) de statut`);
+    return result;
+  } catch (err) {
+    syncState.lastError = err.message;
+    syncState.lastRun = nowIso();
+    syncState.lastSource = source;
+    throw err;
+  } finally {
+    syncState.running = false;
+  }
+}
+
+async function activeTrackedRows(scope = 'active') {
+  const rows = await dbListOrderRows({ tracked: true, limit: scope === 'all' ? 3000 : 2000 });
+  return scope === 'all' ? rows : rows.filter(r => !isFinalYalStatus(r.yalidine_status));
+}
+
+async function autoSync() {
+  if (!yalidineConfigured() || syncState.running) return;
+  try { await runSync(await activeTrackedRows('active'), 'auto'); }
+  catch (e) { console.warn('Sync Yalidine auto échouée :', e.message); }
+}
+
+// Webhook : on regroupe les trackings reçus pendant quelques secondes puis on
+// relit les colis depuis l'API (source de vérité), quel que soit le format reçu.
+const webhookPending = new Set();
+let webhookTimer = null;
+function scheduleWebhookSync(trackings) {
+  trackings.forEach(t => webhookPending.add(t));
+  if (webhookTimer) return;
+  webhookTimer = setTimeout(async function flush() {
+    webhookTimer = null;
+    if (syncState.running) { webhookTimer = setTimeout(flush, 10000); return; }
+    const list = [...webhookPending];
+    webhookPending.clear();
+    try {
+      const rows = await dbListOrderRows({ trackings: list });
+      if (rows.length) await runSync(rows, 'webhook');
+    } catch (e) { console.warn('Sync webhook Yalidine échouée :', e.message); }
+  }, 4000);
+}
+function collectTrackings(node, out = new Set(), depth = 0) {
+  if (!node || depth > 6 || out.size > 300) return out;
+  if (Array.isArray(node)) node.forEach(n => collectTrackings(n, out, depth + 1));
+  else if (typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'tracking' && typeof v === 'string' && v.length < 60) out.add(v.trim());
+      else if (typeof v === 'object') collectTrackings(v, out, depth + 1);
+    }
+  }
+  return out;
+}
+
+// ─── API Wilayas & Communes → utiliser /api/yalidine/wilayas et /api/yalidine/communes/:id
 
 // ─── API Produits ───────────────────────────────────────────────────────────
 app.get('/api/products', async (req, res) => {
@@ -640,50 +1395,135 @@ app.get('/api/stats', authMiddleware, async (req, res) => {
   }
 });
 
+// ─── API Réglages ────────────────────────────────────────────────────────────
+app.get('/api/settings', authMiddleware, async (req, res) => {
+  try { res.json({ settings: await getSettings(), defaults: DEFAULT_SETTINGS, persisted: settingsPersisted }); }
+  catch (err) { sendError(res, err, 'Erreur chargement réglages'); }
+});
+app.put('/api/settings', authMiddleware, async (req, res) => {
+  try {
+    const settings = await saveSettings(req.body?.settings || req.body || {});
+    res.json({ settings, persisted: settingsPersisted });
+  } catch (err) { sendError(res, err, 'Erreur sauvegarde réglages'); }
+});
+
 // ─── API Commandes (Admin) ──────────────────────────────────────────────────
 app.get('/api/orders', authMiddleware, async (req, res) => {
-  try { res.json(await getOrders()); }
-  catch (err) { console.error('Erreur commandes:', err); res.json(ordersFallback); }
+  try {
+    const limit = Math.min(3000, Math.max(1, parseInt(req.query.limit, 10) || 500));
+    const rows = await dbListOrderRows({ limit, tracked: req.query.tracked === '1' });
+    res.json(rows.map(rowToOrder));
+  } catch (err) {
+    sendError(res, err, 'Erreur lors du chargement des commandes');
+  }
+});
+
+app.get('/api/orders/:id', authMiddleware, async (req, res) => {
+  try {
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    res.json({ ...rowToOrder(row), yalidine_data: row.yalidine_data || null, yalidine_history: row.yalidine_history || [] });
+  } catch (err) { sendError(res, err, 'Erreur chargement commande'); }
+});
+
+// Modification complète d'une commande (avant ou après envoi à Yalidine)
+app.put('/api/orders/:id', authMiddleware, async (req, res) => {
+  try {
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    const b = req.body || {};
+    const patch = {};
+
+    if (b.customer && typeof b.customer === 'object') {
+      if (b.customer.name !== undefined) {
+        const name = strOrNull(b.customer.name, 120);
+        if (!name) return res.status(400).json({ message: 'Le nom du client est requis' });
+        patch.customer_name = name;
+      }
+      if (b.customer.phone !== undefined) {
+        const phone = strOrNull(b.customer.phone, 40);
+        if (!phone) return res.status(400).json({ message: 'Le téléphone est requis' });
+        patch.customer_phone = phone;
+      }
+      if (b.customer.address !== undefined) patch.customer_address = strOrNull(b.customer.address, 300) || '';
+    }
+    for (const k of ['wilaya_id', 'commune_id', 'stopdesk_id']) if (b[k] !== undefined) patch[k] = toInt(b[k]);
+    for (const k of ['wilaya_name', 'commune_name', 'stopdesk_name']) if (b[k] !== undefined) patch[k] = strOrNull(b[k], 150);
+    if (b.notes !== undefined) patch.notes = strOrNull(b.notes, 1000);
+    if (b.shipping_type !== undefined) patch.shipping_type = b.shipping_type === 'maison' ? 'maison' : 'desk';
+    if ((patch.shipping_type || row.shipping_type) === 'maison' && b.shipping_type !== undefined) {
+      patch.stopdesk_id = null;
+      patch.stopdesk_name = null;
+    }
+    if (b.shipping_price !== undefined) patch.shipping_price = Math.max(0, Math.round(Number(b.shipping_price) || 0));
+    if (b.items !== undefined) {
+      const items = sanitizeItems(b.items);
+      if (!items.length) return res.status(400).json({ message: 'La commande doit contenir au moins un article' });
+      patch.items = items;
+    }
+    if (b.status !== undefined) {
+      if (!VALID_STATUSES.includes(b.status)) return res.status(400).json({ message: 'Statut invalide' });
+      patch.status = b.status;
+    }
+    const items = patch.items || row.items || [];
+    const shipping = patch.shipping_price !== undefined ? patch.shipping_price : (Number(row.shipping_price) || 0);
+    patch.total_amount = itemsSubtotal(items) + shipping;
+    patch.updated_at = nowIso();
+
+    const updated = await dbUpdateOrderRow(row.id, patch);
+    let yalidine = null;
+    let finalRow = updated;
+    if (b.sync_yalidine && updated?.yalidine_tracking) {
+      yalidine = await pushOrderToYalidine(updated, b.parcel_options || {});
+      if (yalidine.row) finalRow = yalidine.row;
+      delete yalidine.row;
+    }
+    res.json({ order: rowToOrder(finalRow || updated), yalidine });
+  } catch (err) { sendError(res, err, 'Erreur lors de la modification de la commande'); }
 });
 
 app.patch('/api/orders/:id/status', authMiddleware, async (req, res) => {
-  const { status } = req.body;
-  const validStatuses = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
-  if (!validStatuses.includes(status)) return res.status(400).json({ message: 'Statut invalide' });
+  const { status } = req.body || {};
+  if (!VALID_STATUSES.includes(status)) return res.status(400).json({ message: 'Statut invalide' });
   try {
-    const order = await updateOrderStatus(req.params.id, status);
-    if (!order) return res.status(404).json({ message: 'Commande introuvable' });
-    res.json(order);
-  } catch { res.status(500).json({ message: 'Erreur serveur' }); }
+    const updated = await dbUpdateOrderRow(req.params.id, { status, updated_at: nowIso() });
+    if (!updated) return res.status(404).json({ message: 'Commande introuvable' });
+    res.json(rowToOrder(updated));
+  } catch (err) { sendError(res, err, 'Erreur mise à jour statut'); }
+});
+
+// Changement de statut en masse
+app.post('/api/orders/bulk-status', authMiddleware, async (req, res) => {
+  const { order_ids, status, only_from } = req.body || {};
+  if (!VALID_STATUSES.includes(status)) return res.status(400).json({ message: 'Statut invalide' });
+  if (!Array.isArray(order_ids) || !order_ids.length) return res.status(400).json({ message: 'Aucune commande' });
+  try {
+    const rows = await dbListOrderRows({ ids: order_ids.slice(0, 1000) });
+    const results = [];
+    for (const row of rows) {
+      if (Array.isArray(only_from) && !only_from.includes(row.status)) {
+        results.push({ order_id: row.id, ok: false, skipped: true, message: 'Ignorée' });
+        continue;
+      }
+      try {
+        await dbUpdateOrderRow(row.id, { status, updated_at: nowIso() });
+        results.push({ order_id: row.id, ok: true });
+      } catch (e) { results.push({ order_id: row.id, ok: false, message: e.message }); }
+    }
+    res.json({ results, updated: results.filter(r => r.ok).length });
+  } catch (err) { sendError(res, err, 'Erreur mise à jour en masse'); }
 });
 
 // ─── API Confirmation client (PUBLIQUE, sans auth) ───────────────────────────
 // Déclenchée quand le client clique sur "Envoyer la confirmation" WhatsApp/Viber
-// dans cart.html. Volontairement limitée : ne fait QUE pending → confirmed,
-// rien d'autre (pas de suppression, pas de changement de prix, pas de Yalidine).
+// dans cart.html. Volontairement limitée : ne fait QUE pending → confirmed.
 app.post('/api/orders/:id/confirm', async (req, res) => {
   try {
-    let currentOrder = null;
-
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('orders').select('id, status').eq('id', req.params.id).single();
-      if (error || !data) return res.status(404).json({ message: 'Commande introuvable' });
-      currentOrder = data;
-    } else {
-      currentOrder = ordersFallback.find(o => o.id === req.params.id);
-      if (!currentOrder) return res.status(404).json({ message: 'Commande introuvable' });
-    }
-
-    // On ne confirme que si la commande est encore "pending" — on n'écrase jamais
-    // un statut déjà avancé (confirmed/shipped/delivered) ou annulé.
-    if (currentOrder.status !== 'pending') {
-      return res.json({ ok: true, alreadyHandled: true, status: currentOrder.status });
-    }
-
-    const order = await updateOrderStatus(req.params.id, 'confirmed');
-    if (!order) return res.status(404).json({ message: 'Commande introuvable' });
-    res.json({ ok: true, status: order.status });
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    if (row.status !== 'pending') return res.json({ ok: true, alreadyHandled: true, status: row.status });
+    const updated = await dbUpdateOrderRow(row.id, { status: 'confirmed', updated_at: nowIso() });
+    res.json({ ok: true, status: updated?.status || 'confirmed' });
   } catch (err) {
     console.error('Erreur confirm order:', err);
     res.status(500).json({ message: 'Erreur serveur' });
@@ -691,25 +1531,42 @@ app.post('/api/orders/:id/confirm', async (req, res) => {
 });
 
 app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
-  if (supabase) {
-    const { error } = await supabase.from('orders').delete().eq('id', req.params.id);
-    if (error) return res.status(500).json({ message: error.message });
-    return res.json({ deleted: true });
-  }
-  const idx = ordersFallback.findIndex(o => o.id === req.params.id);
-  if (idx > -1) { ordersFallback.splice(idx, 1); return res.json({ deleted: true }); }
-  res.status(404).json({ message: 'Introuvable' });
+  try {
+    const deleted = await dbDeleteOrderRow(req.params.id);
+    if (!deleted) return res.status(404).json({ message: 'Introuvable' });
+    res.json({ deleted: true });
+  } catch (err) { sendError(res, err, 'Erreur lors de la suppression'); }
 });
 
-// ─── API Création commande (Front) ──────────────────────────────────────────
+// ─── API Création commande (Front + admin) ──────────────────────────────────
 app.post('/api/orders', async (req, res) => {
-  const { items, customer, wilaya_id, commune_id, wilaya_name, commune_name, stopdesk_id, stopdesk_name, shipping_price, shipping_type, notes } = req.body || {};
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    return res.status(400).json({ message: 'Panier vide' });
-  }
+  const b = req.body || {};
+  const items = sanitizeItems(b.items);
+  if (!items.length) return res.status(400).json({ message: 'Panier vide' });
+  const name = strOrNull(b.customer?.name, 120);
+  const phone = strOrNull(b.customer?.phone, 40);
+  if (!name || !phone) return res.status(400).json({ message: 'Nom et téléphone requis' });
+  const shippingPrice = Math.max(0, Math.round(Number(b.shipping_price) || 0));
+  const shippingType = b.shipping_type === 'maison' ? 'maison' : 'desk';
   try {
-    const order = await createOrder({ items, customer, wilaya_id, commune_id, wilaya_name, commune_name, stopdesk_id, stopdesk_name, shipping_price, shipping_type, notes });
-    res.status(201).json(order);
+    const row = await dbInsertOrderRow({
+      status: 'pending',
+      customer_name: name,
+      customer_phone: phone,
+      customer_address: strOrNull(b.customer?.address, 300) || '',
+      wilaya_id: toInt(b.wilaya_id),
+      commune_id: toInt(b.commune_id),
+      wilaya_name: strOrNull(b.wilaya_name, 150),
+      commune_name: strOrNull(b.commune_name, 150),
+      stopdesk_id: shippingType === 'desk' ? toInt(b.stopdesk_id) : null,
+      stopdesk_name: shippingType === 'desk' ? strOrNull(b.stopdesk_name, 150) : null,
+      shipping_price: shippingPrice,
+      shipping_type: shippingType,
+      total_amount: itemsSubtotal(items) + shippingPrice,
+      items,
+      notes: strOrNull(b.notes, 1000)
+    });
+    res.status(201).json(rowToOrder(row));
   } catch (err) {
     console.error('Erreur création commande:', err);
     res.status(500).json({ message: 'Erreur lors de la création de la commande' });
@@ -720,293 +1577,282 @@ app.post('/api/orders', async (req, res) => {
 // ─── API Yalidine ─────────────────────────────────────────────────────────────
 // ──────────────────────────────────────────────────────────────────────────────
 
-// GET /api/yalidine/wilayas — liste des wilayas Yalidine
+// GET /api/yalidine/wilayas — wilayas Yalidine triées A→Z (en cache)
 app.get('/api/yalidine/wilayas', async (req, res) => {
   try {
-    const result = await yalidineRequest('GET', '/wilayas/');
-    res.status(result.status).json(result.body);
+    const list = await getWilayas();
+    res.json({ data: list, total_data: list.length, has_more: false });
   } catch (err) {
-    res.status(500).json({ message: 'Erreur connexion Yalidine', error: err.message });
+    res.status(err.status === 401 ? 502 : (err.status || 502)).json({ message: 'Erreur connexion Yalidine : ' + err.message, data: [] });
   }
 });
 
-// GET /api/yalidine/communes/:wilaya_id — communes Yalidine
+// GET /api/yalidine/communes/:wilaya_id — communes triées A→Z (en cache)
 app.get('/api/yalidine/communes/:wilaya_id', async (req, res) => {
+  const wid = toInt(req.params.wilaya_id);
+  if (!wid) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
   try {
-    const result = await yalidineRequest('GET', `/communes/?wilaya_id=${req.params.wilaya_id}`);
-    res.status(result.status).json(result.body);
+    const list = await getCommunes(wid);
+    res.json({ data: list, total_data: list.length, has_more: false });
   } catch (err) {
-    res.status(500).json({ message: 'Erreur connexion Yalidine', error: err.message });
+    res.status(err.status === 401 ? 502 : (err.status || 502)).json({ message: 'Erreur connexion Yalidine : ' + err.message, data: [] });
   }
 });
 
-// GET /api/yalidine/centers — centres stop desk
+// GET /api/yalidine/centers?wilaya_id=X — bureaux stop desk triés A→Z (en cache)
 app.get('/api/yalidine/centers', async (req, res) => {
-  const wilaya_id = req.query.wilaya_id || '';
-  const endpoint = wilaya_id ? `/centers/?wilaya_id=${wilaya_id}` : '/centers/';
+  const wid = req.query.wilaya_id ? toInt(req.query.wilaya_id) : null;
+  if (req.query.wilaya_id && !wid) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
   try {
-    const result = await yalidineRequest('GET', endpoint);
-    res.status(result.status).json(result.body);
+    const list = await getCenters(wid);
+    res.json({ data: list, total_data: list.length, has_more: false });
   } catch (err) {
-    res.status(500).json({ message: 'Erreur connexion Yalidine', error: err.message });
+    res.status(err.status === 401 ? 502 : (err.status || 502)).json({ message: 'Erreur connexion Yalidine : ' + err.message, data: [] });
   }
 });
 
-// GET /api/yalidine/fees — tarifs entre wilayas
+// GET /api/yalidine/fees — tarifs entre wilayas (en cache)
 app.get('/api/yalidine/fees', async (req, res) => {
-  const { from_wilaya_id, to_wilaya_id } = req.query;
-  if (!from_wilaya_id || !to_wilaya_id) {
-    return res.status(400).json({ message: 'from_wilaya_id et to_wilaya_id requis' });
-  }
+  const from = toInt(req.query.from_wilaya_id) || YALIDINE_FROM_WILAYA_ID;
+  const to = toInt(req.query.to_wilaya_id);
+  if (!to) return res.status(400).json({ message: 'to_wilaya_id requis' });
   try {
-    const result = await yalidineRequest('GET', `/fees/?from_wilaya_id=${from_wilaya_id}&to_wilaya_id=${to_wilaya_id}`);
-    res.status(result.status).json(result.body);
+    res.json(await getFees(from, to));
   } catch (err) {
-    res.status(500).json({ message: 'Erreur connexion Yalidine', error: err.message });
+    res.status(err.status === 401 ? 502 : (err.status || 502)).json({ message: 'Erreur connexion Yalidine : ' + err.message });
   }
 });
 
-// POST /api/orders/:id/yalidine — envoyer une commande à Yalidine
+// POST /api/yalidine/cache/clear — vider le cache wilayas/communes/bureaux/tarifs
+app.post('/api/yalidine/cache/clear', authMiddleware, (req, res) => {
+  const n = refCache.size;
+  refCache.clear();
+  res.json({ cleared: n });
+});
+
+// POST /api/orders/:id/yalidine — créer le colis Yalidine d'une commande
 app.post('/api/orders/:id/yalidine', authMiddleware, async (req, res) => {
-  if (!YALIDINE_API_ID || !YALIDINE_API_TOKEN) {
-    return res.status(503).json({ message: 'Yalidine non configuré (YALIDINE_API_ID / YALIDINE_API_TOKEN manquants)' });
-  }
-
-  // Récupérer la commande
-  let order = null;
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .eq('id', req.params.id)
-      .single();
-    if (error || !data) return res.status(404).json({ message: 'Commande introuvable' });
-
-    order = {
-      ...data,
-      wilaya_name:  data.wilaya_name  || null,
-      commune_name: data.commune_name || null,
-      customer: { name: data.customer_name, phone: data.customer_phone, address: data.customer_address }
-    };
-  } else {
-    order = ordersFallback.find(o => o.id === req.params.id);
-    if (!order) return res.status(404).json({ message: 'Commande introuvable' });
-  }
-
-  if (order.yalidine_tracking) {
-    return res.status(409).json({ message: 'Déjà envoyé à Yalidine', tracking: order.yalidine_tracking });
-  }
-
-  // Préparer les paramètres de la commande Yalidine
-  const nameParts = (order.customer.name || '').trim().split(/\s+/);
-  const firstname  = nameParts[0] || 'Client';
-  const familyname = nameParts.slice(1).join(' ') || '-';
-
-  // Récupérer les overrides depuis le body (ex: is_stopdesk, stopdesk_id, freeshipping)
-  const {
-    is_stopdesk    = order.shipping_type !== 'maison',
-    stopdesk_id    = req.body.stopdesk_id || order.stopdesk_id || null,
-    freeshipping   = false,
-    declared_value = order.total_amount || 0,
-    do_insurance   = true,
-    has_exchange   = false,
-    product_to_collect = null,
-    to_commune_name = order.commune_name,
-    to_wilaya_name  = order.wilaya_name,
-    length = 0, width = 0, height = 0, weight = 0
-  } = req.body;
-
-  const productList = (order.items || []).map(i => `${i.name} x${i.qty}`).join(', ') || 'Produit';
-const price = (order.total_amount || 0) - (order.shipping_price || 0);
-  // Solution A : si stop desk, récupérer commune/wilaya exactes du bureau depuis Yalidine
-  // Evite l'erreur "stopdesk_id does not belong to to_commune_name"
-  let finalCommuneName = to_commune_name || '';
-  let finalWilayaName  = to_wilaya_name  || '';
-  if (is_stopdesk && stopdesk_id) {
-    try {
-      const centerRes = await yalidineRequest('GET', `/centers/${stopdesk_id}`);
-      if (centerRes.body?.commune_name) {
-        finalCommuneName = centerRes.body.commune_name;
-        finalWilayaName  = centerRes.body.wilaya_name || finalWilayaName;
-        console.log('Commune corrigée depuis bureau:', finalCommuneName, finalWilayaName);
-      }
-    } catch (e) {
-      console.warn('Impossible de récupérer la commune du bureau:', e.message);
-    }
-  }
-
-  const parcelPayload = [{
-    order_id:          String(order.id).slice(0, 64),
-    from_wilaya_name:  YALIDINE_FROM_WILAYA,
-    firstname,
-    familyname,
-    contact_phone:     order.customer.phone || '',
-    address:           order.customer.address || '',
-    to_commune_name:   finalCommuneName,
-    to_wilaya_name:    finalWilayaName,
-    product_list:      productList,
-    price,
-    do_insurance,
-    declared_value:    declared_value || price,
-    length,
-    width,
-    height,
-    weight,
-    freeshipping,
-    is_stopdesk,
-    ...(is_stopdesk && stopdesk_id ? { stopdesk_id } : {}),
-    has_exchange,
-    ...(has_exchange ? { product_to_collect } : {}),
-    // Autorisation d'ouverture du colis : toujours "accept" (le client peut ouvrir
-    // le colis avant de payer), quelle que soit la commande.
-    opening_decision:  'accept'
-  }];
-
+  if (!yalidineConfigured()) return res.status(503).json({ message: 'Yalidine non configuré (YALIDINE_API_ID / YALIDINE_API_TOKEN manquants)' });
   try {
-    const result = await yalidineRequest('POST', '/parcels/', parcelPayload);
-    const responseBody = result.body;
-
-    // Extraire le résultat pour cet order_id
-    const orderId = String(order.id).slice(0, 64);
-    const parcelResult = responseBody[orderId] || Object.values(responseBody)[0];
-
-    if (!parcelResult || !parcelResult.success) {
-      return res.status(400).json({
-        message: parcelResult?.message || 'Erreur Yalidine lors de la création du colis',
-        yalidine_response: responseBody
-      });
-    }
-
-    // Sauvegarder le tracking en BDD
-    const tracking   = parcelResult.tracking;
-    const label      = parcelResult.label;
-    const import_id  = parcelResult.import_id;
-
-    if (supabase) {
-      await supabase.from('orders').update({
-        yalidine_tracking:  tracking,
-        yalidine_label:     label,
-        yalidine_import_id: import_id,
-        yalidine_status:    'En préparation',
-        status:             'shipped',
-        updated_at:         new Date().toISOString()
-      }).eq('id', req.params.id);
-    } else {
-      const o = ordersFallback.find(x => x.id === req.params.id);
-      if (o) { o.yalidine_tracking = tracking; o.yalidine_label = label; o.status = 'shipped'; }
-    }
-
-    res.json({ success: true, tracking, label, import_id, labels: parcelResult.labels });
-  } catch (err) {
-    console.error('Erreur Yalidine:', err);
-    res.status(500).json({ message: 'Erreur connexion Yalidine', error: err.message });
-  }
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    if (row.yalidine_tracking) return res.status(409).json({ message: 'Déjà envoyée à Yalidine', tracking: row.yalidine_tracking });
+    if (row.status === 'cancelled') return res.status(400).json({ message: 'Commande annulée' });
+    const [result] = await createParcelsForRows([row], req.body || {});
+    if (!result?.ok) return res.status(400).json({ message: result?.message || 'Erreur Yalidine lors de la création du colis' });
+    const updated = await dbGetOrderRow(row.id);
+    res.json({ success: true, ...result, order: updated ? rowToOrder(updated) : null });
+  } catch (err) { sendError(res, err, 'Erreur connexion Yalidine'); }
 });
 
-// GET /api/orders/:id/yalidine/status — rafraîchir le statut depuis Yalidine
+// POST /api/yalidine/bulk-create — créer les colis de plusieurs commandes d'un coup
+// body : { order_ids: [...], confirm_pending: true, options: { weight, length, ... } }
+app.post('/api/yalidine/bulk-create', authMiddleware, async (req, res) => {
+  if (!yalidineConfigured()) return res.status(503).json({ message: 'Yalidine non configuré' });
+  const { order_ids, confirm_pending = true, options = {} } = req.body || {};
+  if (!Array.isArray(order_ids) || !order_ids.length) return res.status(400).json({ message: 'Aucune commande sélectionnée' });
+  try {
+    const ids = [...new Set(order_ids.map(String))].slice(0, 300);
+    const rows = await dbListOrderRows({ ids });
+    const byId = new Map(rows.map(r => [String(r.id), r]));
+    const results = [];
+    const toSend = [];
+    for (const id of ids) {
+      const row = byId.get(id);
+      if (!row) { results.push({ order_id: id, ok: false, skipped: true, message: 'Commande introuvable' }); continue; }
+      if (row.yalidine_tracking) { results.push({ order_id: id, ok: false, skipped: true, message: `Déjà envoyée (${row.yalidine_tracking})` }); continue; }
+      if (row.status === 'cancelled') { results.push({ order_id: id, ok: false, skipped: true, message: 'Annulée' }); continue; }
+      if (row.status === 'pending') {
+        if (!confirm_pending) { results.push({ order_id: id, ok: false, skipped: true, message: 'En attente (non confirmée)' }); continue; }
+        try { await dbUpdateOrderRow(row.id, { status: 'confirmed', updated_at: nowIso() }); row.status = 'confirmed'; }
+        catch (e) { results.push({ order_id: id, ok: false, message: 'Confirmation impossible : ' + e.message }); continue; }
+      }
+      toSend.push(row);
+    }
+    results.push(...await createParcelsForRows(toSend, options));
+    const order = new Map(ids.map((id, i) => [id, i]));
+    results.sort((a, b) => (order.get(String(a.order_id)) ?? 0) - (order.get(String(b.order_id)) ?? 0));
+    const names = new Map(rows.map(r => [String(r.id), r.customer_name]));
+    results.forEach(r => { r.name = names.get(String(r.order_id)) || null; });
+    res.json({
+      results,
+      labels: results.find(r => r.labels)?.labels || null,
+      summary: {
+        ok: results.filter(r => r.ok).length,
+        failed: results.filter(r => !r.ok && !r.skipped).length,
+        skipped: results.filter(r => r.skipped).length
+      }
+    });
+  } catch (err) { sendError(res, err, 'Erreur création des colis'); }
+});
+
+// PATCH /api/orders/:id/yalidine — renvoyer les infos de la commande vers le colis Yalidine
+app.patch('/api/orders/:id/yalidine', authMiddleware, async (req, res) => {
+  try {
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    const result = await pushOrderToYalidine(row, req.body || {});
+    if (!result.ok) return res.status(400).json({ message: result.message });
+    res.json({ ok: true, message: result.message, order: rowToOrder(result.row || row) });
+  } catch (err) { sendError(res, err, 'Erreur mise à jour Yalidine'); }
+});
+
+// GET /api/orders/:id/yalidine/status — relire le colis + son historique depuis Yalidine
 app.get('/api/orders/:id/yalidine/status', authMiddleware, async (req, res) => {
-  let tracking = null;
-  if (supabase) {
-    const { data } = await supabase.from('orders').select('yalidine_tracking').eq('id', req.params.id).single();
-    tracking = data?.yalidine_tracking;
-  }
-  if (!tracking) return res.status(404).json({ message: 'Pas de tracking Yalidine pour cette commande' });
-
   try {
-    const result = await yalidineRequest('GET', `/parcels/${tracking}`);
-    const parcel = result.body;
-    const newStatus = parcel.last_status || null;
-
-    if (supabase && newStatus) {
-      await supabase.from('orders').update({ yalidine_status: newStatus }).eq('id', req.params.id);
-    }
-
-    res.json({ tracking, last_status: newStatus, parcel });
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur Yalidine', error: err.message });
-  }
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    if (!row.yalidine_tracking) return res.status(404).json({ message: 'Pas de tracking Yalidine pour cette commande' });
+    const { parcel, history, row: updated } = await refreshOrderFromYalidine(row);
+    res.json({
+      tracking: row.yalidine_tracking,
+      last_status: parcel.last_status || null,
+      group: yalStatusGroup(parcel.last_status),
+      parcel, history,
+      order: rowToOrder(updated)
+    });
+  } catch (err) { sendError(res, err, 'Erreur Yalidine'); }
 });
 
-// DELETE /api/orders/:id/yalidine — supprimer le colis Yalidine (si en préparation)
+// DELETE /api/orders/:id/yalidine — supprimer le colis Yalidine (possible si "En préparation")
 app.delete('/api/orders/:id/yalidine', authMiddleware, async (req, res) => {
-  let tracking = null;
-  if (supabase) {
-    const { data } = await supabase.from('orders').select('yalidine_tracking').eq('id', req.params.id).single();
-    tracking = data?.yalidine_tracking;
-  }
-  if (!tracking) return res.status(404).json({ message: 'Pas de tracking Yalidine pour cette commande' });
-
   try {
-    const result = await yalidineRequest('DELETE', `/parcels/${tracking}`);
-    if (result.status === 200) {
-      if (supabase) {
-        await supabase.from('orders').update({
-          yalidine_tracking: null, yalidine_label: null,
-          yalidine_import_id: null, yalidine_status: null
-        }).eq('id', req.params.id);
-      }
-      res.json({ deleted: true, tracking });
-    } else {
-      res.status(400).json({ message: 'Impossible de supprimer sur Yalidine', response: result.body });
+    const row = await dbGetOrderRow(req.params.id);
+    if (!row) return res.status(404).json({ message: 'Commande introuvable' });
+    const tracking = row.yalidine_tracking;
+    if (!tracking) return res.status(404).json({ message: 'Pas de tracking Yalidine pour cette commande' });
+    const r = await yalidineRequest('DELETE', `/parcels/${encodeURIComponent(tracking)}`);
+    const one = unwrapOne(r.body);
+    const ok = r.status >= 200 && r.status < 300 && !(one && one.deleted === false);
+    if (!ok && r.status !== 404) {
+      return res.status(400).json({ message: yalError(r, 'Suppression refusée par Yalidine (le colis n\'est plus « En préparation » ?)') });
     }
-  } catch (err) {
-    res.status(500).json({ message: 'Erreur Yalidine', error: err.message });
+    await dbUpdateOrderRow(row.id, {
+      yalidine_tracking: null, yalidine_label: null, yalidine_import_id: null, yalidine_status: null,
+      yalidine_status_date: null, yalidine_status_reason: null, yalidine_data: null, yalidine_history: null,
+      yalidine_delivery_fee: null, yalidine_synced_at: null,
+      status: row.status === 'cancelled' ? 'cancelled' : 'confirmed',
+      updated_at: nowIso()
+    });
+    res.json({ deleted: true, tracking, already_absent: r.status === 404 });
+  } catch (err) { sendError(res, err, 'Erreur Yalidine'); }
+});
+
+// POST /api/yalidine/sync — met à jour les statuts de tous les colis en cours
+// body : { order_ids?: [...], scope?: 'active' | 'all' }
+app.post('/api/yalidine/sync', authMiddleware, async (req, res) => {
+  if (!yalidineConfigured()) return res.status(503).json({ message: 'Yalidine non configuré' });
+  try {
+    const { order_ids, scope = 'active' } = req.body || {};
+    const rows = Array.isArray(order_ids) && order_ids.length
+      ? await dbListOrderRows({ ids: order_ids.slice(0, 2000) })
+      : await activeTrackedRows(scope === 'all' ? 'all' : 'active');
+    const result = await runSync(rows, 'manuel');
+    res.json(result);
+  } catch (err) { sendError(res, err, 'Erreur synchronisation Yalidine'); }
+});
+
+// Webhook Yalidine (à déclarer dans ton espace Yalidine/Guepex → Webhooks)
+app.get('/api/yalidine/webhook', (req, res) => {
+  if (req.query.crc_token) return res.type('text/plain').send(String(req.query.crc_token));
+  res.json({ ok: true });
+});
+app.post('/api/yalidine/webhook', (req, res) => {
+  if (YALIDINE_WEBHOOK_SECRET) {
+    const sig = String(req.get('x-yalidine-signature') || '');
+    const expected = crypto.createHmac('sha256', YALIDINE_WEBHOOK_SECRET).update(req.rawBody || Buffer.from('')).digest('hex');
+    const valid = sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+    if (!valid) return res.status(401).json({ message: 'Signature invalide' });
   }
+  res.json({ received: true });
+  const trackings = [...collectTrackings(req.body)];
+  if (trackings.length && yalidineConfigured()) scheduleWebhookSync(trackings);
 });
 
 // GET /api/yalidine/label-proxy — proxy de téléchargement d'un bordereau Yalidine
-// Le PDF du bordereau est hébergé chez Yalidine (pas sur notre domaine). Un lien
-// <a href="..."> classique vers ce fichier s'ouvre donc dans un nouvel onglet au
-// lieu de se télécharger, car le navigateur ne peut pas forcer un "Save As" sur
-// un fichier cross-origin sans l'en-tête Content-Disposition adéquat. Ce proxy
-// récupère le fichier depuis Yalidine et le renvoie avec cet en-tête, afin que
-// le clic déclenche un vrai téléchargement direct sur le PC de l'admin.
-app.get('/api/yalidine/label-proxy', authMiddleware, (req, res) => {
-  const labelUrl = req.query.url;
-  if (!labelUrl) return res.status(400).json({ message: 'Paramètre url manquant' });
-
-  let parsed;
-  try { parsed = new URL(labelUrl); }
-  catch { return res.status(400).json({ message: 'URL invalide' }); }
-
-  // Petite protection anti-SSRF : on n'autorise que du https vers un hôte public
-  // (le lien vient normalement toujours de la réponse de l'API Yalidine elle-même).
+// Le PDF est hébergé chez Yalidine (cross-origin) : on le renvoie avec
+// Content-Disposition: attachment pour forcer un vrai téléchargement.
+function isPublicHttpsUrl(parsed) {
   const host = parsed.hostname;
   const isPrivateHost =
     host === 'localhost' || host === '0.0.0.0' ||
     /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host);
-  if (parsed.protocol !== 'https:' || isPrivateHost) {
-    return res.status(400).json({ message: 'URL non autorisée' });
-  }
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host) || host.endsWith('.internal');
+  return parsed.protocol === 'https:' && !isPrivateHost;
+}
+app.get('/api/yalidine/label-proxy', authMiddleware, (req, res) => {
+  const labelUrl = req.query.url;
+  if (!labelUrl) return res.status(400).json({ message: 'Paramètre url manquant' });
+  let parsed;
+  try { parsed = new URL(labelUrl); }
+  catch { return res.status(400).json({ message: 'URL invalide' }); }
+  if (!isPublicHttpsUrl(parsed)) return res.status(400).json({ message: 'URL non autorisée' });
 
-  const upstreamReq = https.get(parsed.href, (upstream) => {
-    if (upstream.statusCode && upstream.statusCode >= 400) {
-      res.status(502).json({ message: 'Erreur lors du téléchargement du bordereau chez Yalidine' });
-      upstream.resume();
-      return;
-    }
-    res.setHeader('Content-Type', upstream.headers['content-type'] || 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="bordereau-${Date.now()}.pdf"`);
-    upstream.pipe(res);
-  });
-  upstreamReq.on('error', (err) => {
-    res.status(500).json({ message: 'Erreur connexion au fichier Yalidine', error: err.message });
-  });
+  const filename = String(req.query.filename || `bordereau-${Date.now()}.pdf`).replace(/[^\w.\-]/g, '_').slice(0, 80);
+  const fetchUrl = (u, redirectsLeft) => {
+    const upstreamReq = https.get(u.href, (upstream) => {
+      const code = upstream.statusCode || 0;
+      if (code >= 300 && code < 400 && upstream.headers.location && redirectsLeft > 0) {
+        upstream.resume();
+        let next;
+        try { next = new URL(upstream.headers.location, u); } catch { return res.status(502).json({ message: 'Redirection invalide' }); }
+        if (!isPublicHttpsUrl(next)) return res.status(400).json({ message: 'Redirection non autorisée' });
+        return fetchUrl(next, redirectsLeft - 1);
+      }
+      if (code >= 400) {
+        upstream.resume();
+        return res.status(502).json({ message: 'Erreur lors du téléchargement du bordereau chez Yalidine' });
+      }
+      res.setHeader('Content-Type', upstream.headers['content-type'] || 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      upstream.pipe(res);
+    });
+    upstreamReq.setTimeout(30000, () => upstreamReq.destroy(new Error('délai dépassé')));
+    upstreamReq.on('error', (err) => {
+      if (!res.headersSent) res.status(500).json({ message: 'Erreur connexion au fichier Yalidine', error: err.message });
+    });
+  };
+  fetchUrl(parsed, 3);
 });
 
-// ─── Config endpoint (pour vérifier si Yalidine est configuré) ───────────────
-app.get('/api/config', authMiddleware, (req, res) => {
+// ─── Config (état Yalidine, synchro, base de données) ───────────────────────
+app.get('/api/config', authMiddleware, async (req, res) => {
+  if (!schemaStatus.checked || req.query.recheck === '1') {
+    try { await checkSchema(); } catch { /* ignore */ }
+  }
   res.json({
-    yalidine_configured: !!(YALIDINE_API_ID && YALIDINE_API_TOKEN),
-    yalidine_from_wilaya: YALIDINE_FROM_WILAYA
+    yalidine_configured: yalidineConfigured(),
+    yalidine_from_wilaya: YALIDINE_FROM_WILAYA,
+    yalidine_from_wilaya_id: YALIDINE_FROM_WILAYA_ID,
+    yalidine_api_host: (() => { try { return new URL(YALIDINE_BASE_URL).host; } catch { return YALIDINE_BASE_URL; } })(),
+    auto_sync_minutes: YALIDINE_AUTO_SYNC_MINUTES,
+    webhook_secret_set: !!YALIDINE_WEBHOOK_SECRET,
+    sync: { ...syncState },
+    quota: yalQuota,
+    database: !!supabase,
+    schema: schemaStatus,
+    settings_persisted: settingsPersisted
   });
 });
 
 app.listen(PORT, () => {
   console.log(`✅ Nidly API sur http://localhost:${PORT}`);
-  if (supabase) console.log('✅ Supabase connecté');
-  else console.log('⚠️  Mode fallback (pas de Supabase)');
-  if (YALIDINE_API_ID) console.log(`✅ Yalidine configuré (from: ${YALIDINE_FROM_WILAYA})`);
-  else console.log('⚠️  Yalidine non configuré (ajoutez YALIDINE_API_ID et YALIDINE_API_TOKEN dans .env)');
+  if (supabase) {
+    console.log('✅ Supabase connecté');
+    checkSchema().then(s => {
+      if (!s.ordersColumnsOk || !s.settingsTableOk) {
+        console.warn('⚠️  Migration manquante : exécute supabase-migration-yalidine.sql dans Supabase (SQL Editor)');
+      }
+    }).catch(() => {});
+  } else console.log('⚠️  Mode fallback (pas de Supabase)');
+  if (yalidineConfigured()) {
+    console.log(`✅ Yalidine configuré (${YALIDINE_BASE_URL}, expéditeur : ${YALIDINE_FROM_WILAYA})`);
+    if (YALIDINE_AUTO_SYNC_MINUTES > 0) {
+      setTimeout(autoSync, 60 * 1000);
+      setInterval(autoSync, YALIDINE_AUTO_SYNC_MINUTES * 60 * 1000);
+      console.log(`🔄 Synchro auto des statuts Yalidine toutes les ${YALIDINE_AUTO_SYNC_MINUTES} min`);
+    }
+  } else {
+    console.log('⚠️  Yalidine non configuré (ajoutez YALIDINE_API_ID et YALIDINE_API_TOKEN dans .env)');
+  }
 });
