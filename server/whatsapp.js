@@ -18,11 +18,11 @@ const { execFile } = require('child_process');
 const multer = require('multer');
 
 const WA = {
-  token: process.env.WHATSAPP_TOKEN || '',
-  phoneId: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
-  wabaId: process.env.WHATSAPP_WABA_ID || '',
-  verifyToken: process.env.WHATSAPP_VERIFY_TOKEN || '',
-  appSecret: process.env.WHATSAPP_APP_SECRET || '',
+  token: (process.env.WHATSAPP_TOKEN || '').trim(),
+  phoneId: (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim(),
+  wabaId: (process.env.WHATSAPP_WABA_ID || '').trim(),
+  verifyToken: (process.env.WHATSAPP_VERIFY_TOKEN || '').trim(),
+  appSecret: (process.env.WHATSAPP_APP_SECRET || '').trim(),
   version: (process.env.WHATSAPP_API_VERSION || 'v25.0').trim()
 };
 const GRAPH = `https://graph.facebook.com/${WA.version}`;
