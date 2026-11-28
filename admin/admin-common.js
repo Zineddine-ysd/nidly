@@ -39,6 +39,7 @@ function logout() {
 // ── Navigation ────────────────────────────────────────────────────────────────
 const NAV_LINKS = [
   ['orders.html', 'Commandes'],
+  ['messages.html', 'Messages'],
   ['deliveries.html', 'Livraisons'],
   ['preparation.html', 'Préparation'],
   ['products.html', 'Produits'],
@@ -52,12 +53,24 @@ function renderNav(active) {
   nav.innerHTML = `
     <div class="nav-brand">Nidly <span>Admin</span></div>
     <div class="nav-links-admin">
-      ${NAV_LINKS.map(([href, label]) => `<a href="${href}" class="nav-link${href === active ? ' active' : ''}">${label}</a>`).join('')}
+      ${NAV_LINKS.map(([href, label]) => `<a href="${href}" class="nav-link${href === active ? ' active' : ''}">${label}${href === 'messages.html' ? '<span class="nav-badge" id="navWaBadge" hidden></span>' : ''}</a>`).join('')}
     </div>
     <div class="nav-right">
       <a href="../index.html" target="_blank" rel="noopener">Voir la boutique ↗</a>
       <button class="nav-logout" type="button" onclick="logout()">Déconnexion</button>
     </div>`;
+  refreshWaBadge();
+  if (!window.__waBadgeTimer) window.__waBadgeTimer = setInterval(() => { if (!document.hidden) refreshWaBadge(); }, 60000);
+}
+// Pastille « conversations non lues » sur le lien Messages
+async function refreshWaBadge() {
+  const b = document.getElementById('navWaBadge');
+  if (!b) return;
+  try {
+    const r = await api('/api/wa/unread');
+    b.textContent = r.unread > 99 ? '99+' : String(r.unread || '');
+    b.hidden = !r.unread;
+  } catch { b.hidden = true; }
 }
 
 // ── Utilitaires d'affichage ─────────────────────────────────────────────────
@@ -386,6 +399,50 @@ function orderRecap(o) {
   return lines.filter(Boolean).join('\n');
 }
 
+// ── WhatsApp Cloud API (envoi direct depuis le serveur) ──────────────────────
+let WA_API = null; // /api/wa/config
+async function loadWaApi(force = false) {
+  if (WA_API && !force) return WA_API;
+  try { WA_API = await api('/api/wa/config'); }
+  catch { WA_API = { configured: false }; }
+  return WA_API;
+}
+loadWaApi(); // état de l'API WhatsApp (menus « envoi direct »)
+const WA_KIND_LABELS = {
+  confirm: '✅ Demande de confirmation', shipped: '📦 Colis expédié', delivery: '🛵 En cours de livraison',
+  stopdesk: '📍 Arrivé au bureau', no_answer: '📞 Client injoignable', custom: '✍️ Message libre'
+};
+function waTemplateFor(kind) { const t = WA_API?.config?.templates?.[kind]; return t?.name ? t : null; }
+// Envoi direct d'un message à la cliente via l'API (après confirmation)
+async function sendOrderWa(order, kind, { ask = true } = {}) {
+  const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  const phone = order.customer?.phone || '';
+  if (!toWaNumber(phone)) { showToast('⚠️ Numéro WhatsApp invalide'); return null; }
+  if (ask) {
+    const text = fillTemplate(s.wa_templates?.[kind] ?? DEFAULT_SETTINGS_CLIENT.wa_templates[kind], orderVars(order, s));
+    const tpl = waTemplateFor(kind);
+    const ok = await confirmDialog({
+      title: `Envoyer sur WhatsApp à ${order.customer?.name || phone} ?`,
+      text: `${WA_KIND_LABELS[kind] || kind} · ${phone}\n\n` +
+        `Si la cliente vous a écrit dans les dernières 24 h, ce texte part tel quel :\n\n${text}\n\n` +
+        (tpl ? `Sinon, c'est le modèle Meta « ${tpl.name} » qui est envoyé.` : '⚠️ Aucun modèle Meta configuré pour ce message : il ne partira que si la fenêtre de 24 h est ouverte.'),
+      okLabel: '📤 Envoyer'
+    });
+    if (!ok) return null;
+  }
+  try {
+    const r = await api(`/api/wa/orders/${encodeURIComponent(order.id)}/send`, { method: 'POST', body: { kind } });
+    showToast(r.mode === 'template' ? `✅ Modèle WhatsApp envoyé à ${order.customer?.name || phone}` : `✅ Message WhatsApp envoyé à ${order.customer?.name || phone}`);
+    document.dispatchEvent(new CustomEvent('wa-sent', { detail: { orderIds: [String(order.id)] } }));
+    return r;
+  } catch (err) { showToast('❌ ' + err.message, 6000); return null; }
+}
+function openInbox(phone) {
+  const n = toWaNumber(phone);
+  if (!n) { showToast('⚠️ Numéro WhatsApp invalide'); return; }
+  location.href = `messages.html?wa=${n}`;
+}
+
 let waMenuOrder = null;
 function closeWaMenu() { document.getElementById('waMenu')?.classList.remove('open'); waMenuOrder = null; }
 document.addEventListener('click', e => {
@@ -415,6 +472,14 @@ function openWaMenu(anchor, order) {
   const phone = order.customer?.phone || '';
   menu.innerHTML = `
     <div class="wa-head">WhatsApp · ${esc(order.customer?.name || '')} · ${esc(phone)}</div>
+    ${WA_API?.configured ? `
+    <div class="wa-sub">⚡ Envoi direct (API WhatsApp)</div>
+    <button data-wa="inbox">💬 Ouvrir dans Messages</button>
+    <button data-wa="api:confirm">⚡ Envoyer la confirmation</button>
+    ${has ? '<button data-wa="api:shipped">⚡ Envoyer : colis expédié</button>' : ''}
+    ${has && isDesk ? '<button data-wa="api:stopdesk">⚡ Envoyer : arrivé au bureau</button>' : ''}
+    ${has ? '<button data-wa="api:no_answer">⚡ Envoyer : client injoignable</button>' : ''}
+    <hr><div class="wa-sub">Ouvrir WhatsApp (wa.me)</div>` : ''}
     <button data-wa="open">💬 Ouvrir la discussion</button>
     <button data-wa="confirm">✅ Demander la confirmation</button>
     ${has ? '<button data-wa="shipped">📦 Colis expédié + n° de suivi</button>' : ''}
@@ -438,6 +503,8 @@ function openWaMenu(anchor, order) {
 function handleWaChoice(choice, order) {
   const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
   const phone = order.customer?.phone;
+  if (choice.startsWith('api:')) return sendOrderWa(order, choice.slice(4));
+  if (choice === 'inbox') return openInbox(phone);
   if (choice === 'open') return openWa(phone, '');
   if (choice === 'recap_copy') return copyText(orderRecap(order));
   if (choice === 'recap_me') {

@@ -187,6 +187,7 @@
     <label class="select-all-row"><input type="checkbox" id="selectAll"> <span id="selectAllLbl">Tout sélectionner</span></label>
     <span class="lbl" id="selLabel">Aucune commande sélectionnée</span>
     <button class="btn-bar sage" data-bulk="confirm" disabled>✓ Confirmer</button>
+    <button class="btn-bar wa" data-bulk="wa" disabled title="Envoie la demande de confirmation sur WhatsApp (API) aux clientes sélectionnées">💬 Confirmation WhatsApp</button>
     <button class="btn-bar violet" data-bulk="send" disabled>🚀 Envoyer à Yalidine</button>
     <button class="btn-bar" data-bulk="sync" disabled>🔄 Actualiser</button>
     <button class="btn-bar" data-bulk="labels" disabled>🖨 Bordereaux</button>
@@ -239,6 +240,7 @@ async function loadOrders({ silent = false } = {}) {
     allOrders = Array.isArray(data) ? data : [];
     fillWilayaFilter();
     render();
+    loadWaStatus();
   } catch (err) {
     if (!silent) list.innerHTML = `<div class="empty-state">Impossible de charger les commandes : ${esc(err.message)}</div>`;
   }
@@ -447,6 +449,7 @@ function renderOrder(o, term) {
         </div>
         <div class="order-badges">
           ${statusBadge(o.status)}
+          ${waPill(o.id)}
           <button class="btn-xs btn-xs-wa" data-action="wa-menu">${WA_ICON} WhatsApp ▾</button>
           <button class="btn-xs btn-xs-copy" data-action="copy-all">📋 Tout copier</button>
         </div>
@@ -503,6 +506,7 @@ function updateSelectionBar() {
   document.getElementById('selLabel').textContent = n ? `${n} commande${n > 1 ? 's' : ''} sélectionnée${n > 1 ? 's' : ''}` : 'Aucune commande sélectionnée';
   const counts = {
     confirm: sel.filter(o => o.status === 'pending').length,
+    wa: sel.filter(o => toWaNumber(o.customer?.phone)).length,
     send: sel.filter(o => !o.yalidine_tracking && ['pending', 'confirmed'].includes(o.status)).length,
     sync: sel.filter(o => o.yalidine_tracking).length,
     labels: sel.filter(o => o.yalidine_label).length,
@@ -511,7 +515,7 @@ function updateSelectionBar() {
   };
   document.querySelectorAll('#selectionBar [data-bulk]').forEach(b => {
     const k = b.dataset.bulk;
-    b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured);
+    b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured) || (k === 'wa' && !WA_API?.configured);
     const base = b.textContent.replace(/\s*\(\d+\)$/, '');
     b.textContent = counts[k] && k !== 'clear' ? `${base} (${counts[k]})` : base;
   });
@@ -522,6 +526,54 @@ function updateSelectionBar() {
   all.indeterminate = !allSel && ids.some(id => selected.has(id));
   document.getElementById('selectAllLbl').textContent = `Tout sélectionner (${ids.length})`;
 }
+
+// ── WhatsApp API : pastilles « envoyé / lu » + envoi groupé ──────────────────
+let WA_STATUS = {};
+const WA_STATUS_LABEL = { sent: 'envoyé', delivered: 'reçu', read: 'lu', failed: 'échec' };
+function waPill(id) {
+  const st = WA_STATUS[String(id)];
+  if (!st) return '';
+  const label = `${st.status === 'failed' ? '⚠️' : st.status === 'read' ? '✓✓' : st.status === 'delivered' ? '✓✓' : '✓'} WA ${WA_STATUS_LABEL[st.status] || st.status}`;
+  const title = `${WA_KIND_LABELS?.[st.kind] || st.kind || 'Message'} — ${fmtDateTime(st.at)}${st.error ? ' — ' + st.error : ''}`;
+  return `<span class="wa-pill ${esc(st.status)}" title="${esc(title)}">${esc(label)}</span>`;
+}
+async function loadWaStatus() {
+  await loadWaApi();
+  if (!WA_API?.configured || !allOrders.length) return;
+  try {
+    const next = await api('/api/wa/orders-status', { method: 'POST', body: { ids: allOrders.map(o => String(o.id)) } });
+    if (JSON.stringify(next) === JSON.stringify(WA_STATUS)) return;
+    WA_STATUS = next || {};
+    render();
+  } catch { /* tables pas encore créées : on ignore */ }
+}
+async function bulkWa(orders, btn) {
+  await loadWaApi();
+  const list = orders.filter(o => toWaNumber(o.customer?.phone));
+  if (!list.length) return;
+  const already = list.filter(o => WA_STATUS[String(o.id)]?.kind === 'confirm').length;
+  const tpl = waTemplateFor('confirm');
+  const ok = await confirmDialog({
+    title: `Envoyer la confirmation WhatsApp à ${list.length} cliente${list.length > 1 ? 's' : ''} ?`,
+    text: (tpl ? `Modèle Meta « ${tpl.name} » (ou le texte de Réglages si la cliente vous a écrit dans les dernières 24 h).`
+      : '⚠️ Aucun modèle Meta configuré : seules les clientes qui vous ont écrit dans les dernières 24 h recevront le message. Configure le modèle dans Messages > ⚙️ Modèles API.') +
+      (already ? `\n\n${already} commande(s) ont déjà reçu une confirmation WhatsApp : elles la recevront une deuxième fois.` : '') +
+      `\n\n${list.slice(0, 12).map(o => `• ${o.customer?.name || '—'} — ${o.customer?.phone || ''}`).join('\n')}${list.length > 12 ? `\n… et ${list.length - 12} autre(s)` : ''}`,
+    okLabel: `📤 Envoyer (${list.length})`
+  });
+  if (!ok) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = `⏳ Envoi… (${list.length})`;
+  try {
+    const r = await api('/api/wa/bulk-send', { method: 'POST', body: { order_ids: list.map(o => o.id), kind: 'confirm' } });
+    const fails = r.results.filter(x => !x.ok);
+    showToast(`💬 ${r.ok} envoyé(s)${fails.length ? ` · ${fails.length} échec(s) : ${fails[0].error}` : ''}`, fails.length ? 8000 : 4000);
+    if (fails.length) console.warn('Échecs WhatsApp', fails);
+    await loadWaStatus();
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { btn.textContent = label; updateSelectionBar(); }
+}
+document.addEventListener('wa-sent', () => loadWaStatus());
 
 // ── Actions unitaires ─────────────────────────────────────────────────────────
 async function changeStatus(o, status, btn) {
@@ -1053,6 +1105,7 @@ document.getElementById('selectionBar').addEventListener('click', e => {
   const sel = selectedOrders();
   switch (b.dataset.bulk) {
     case 'confirm': bulkStatus(sel, 'confirmed', ['pending'], 'Confirmer'); break;
+    case 'wa': bulkWa(sel, b); break;
     case 'send': openBulkSend(sel); break;
     case 'sync': syncYalidine(sel.filter(o => o.yalidine_tracking).map(o => o.id), b); break;
     case 'labels': downloadLabels(sel); break;

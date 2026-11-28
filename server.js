@@ -47,7 +47,7 @@ app.use(express.json({ limit: '1mb', verify: (req, res, buf) => { req.rawBody = 
 // Fichiers serveur qui ne doivent jamais être servis au public
 app.use((req, res, next) => {
   const p = decodeURIComponent(req.path).toLowerCase();
-  if (p === '/server.js' || p.startsWith('/config/') || p.startsWith('/scripts/') || p.startsWith('/node_modules/') ||
+  if (p === '/server.js' || p.startsWith('/server/') || p.startsWith('/config/') || p.startsWith('/scripts/') || p.startsWith('/node_modules/') ||
       /^\/package(-lock)?\.json$/.test(p) || p.endsWith('.sql') || p.endsWith('.md') || p.startsWith('/.')) {
     return res.status(404).send('Not found');
   }
@@ -1813,6 +1813,11 @@ app.get('/api/yalidine/label-proxy', authMiddleware, (req, res) => {
     });
   };
   fetchUrl(parsed, 3);
+});
+
+// ─── WhatsApp Cloud API (confirmations, page Messages, webhooks) ─────────────
+const whatsapp = require('./server/whatsapp')(app, {
+  supabase, authMiddleware, getSettings, dbGetOrderRow, dbListOrderRows, rowToOrder
 });
 
 // ─── Config (état Yalidine, synchro, base de données) ───────────────────────

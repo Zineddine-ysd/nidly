@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messages — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.container.msg-page { max-width: 1280px; padding-bottom: 1.5rem; }
+.inbox { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 190px); min-height: 480px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.conv-col { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
+.conv-search { padding: .7rem; border-bottom: 1px solid var(--border); display: flex; gap: .4rem; }
+.conv-search input { flex: 1; min-width: 0; padding: .5rem .7rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: .85rem; background: var(--cream); }
+.conv-search input:focus { outline: none; border-color: var(--terracotta); background: white; }
+.conv-list { overflow-y: auto; flex: 1; }
+.conv { display: flex; gap: .65rem; padding: .7rem .8rem; border-bottom: 1px solid rgba(196,123,107,.09); cursor: pointer; align-items: center; }
+.conv:hover { background: #FBF8F4; }
+.conv.active { background: #F3EDE3; }
+.avatar { flex: 0 0 40px; height: 40px; border-radius: 50%; background: #DDE8D8; color: #3E5A35; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: .9rem; position: relative; }
+.avatar .dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--wa); border: 2px solid white; }
+.conv-main { flex: 1; min-width: 0; }
+.conv-top { display: flex; justify-content: space-between; gap: .4rem; align-items: baseline; }
+.conv-name { font-weight: 600; font-size: .87rem; color: var(--charcoal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-time { font-size: .7rem; color: var(--bark); white-space: nowrap; }
+.conv-bottom { display: flex; justify-content: space-between; gap: .4rem; align-items: center; margin-top: .15rem; }
+.conv-prev { font-size: .78rem; color: var(--bark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unread { background: var(--wa); color: white; border-radius: 999px; font-size: .68rem; font-weight: 600; min-width: 1.2rem; height: 1.2rem; line-height: 1.2rem; text-align: center; padding: 0 .3rem; }
+.conv.unread-row .conv-name, .conv.unread-row .conv-prev { color: var(--charcoal); font-weight: 600; }
+
+.thread-col { display: flex; flex-direction: column; min-height: 0; background: #EFE7DD; }
+.thread-head { background: var(--white); border-bottom: 1px solid var(--border); padding: .6rem .9rem; display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.thread-head .who { flex: 1; min-width: 160px; }
+.thread-head .who b { font-size: .95rem; }
+.thread-head .who small { display: block; color: var(--bark); font-size: .75rem; }
+.win { font-size: .72rem; padding: .2rem .55rem; border-radius: 999px; white-space: nowrap; }
+.win.open { background: #E7F8EE; color: #128C4A; }
+.win.closed { background: #FFF3E0; color: #BF360C; }
+.back-btn { display: none; }
+.orders-strip { background: #FFFDF9; border-bottom: 1px solid var(--border); padding: .4rem .9rem; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; font-size: .75rem; }
+.orders-strip a { text-decoration: none; }
+.ochip { display: inline-flex; gap: .3rem; align-items: center; background: var(--cream2); color: var(--charcoal); padding: .18rem .55rem; border-radius: 999px; font-size: .74rem; }
+.thread { flex: 1; overflow-y: auto; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .35rem; }
+.day-sep { align-self: center; background: rgba(255,255,255,.85); color: var(--bark); font-size: .7rem; padding: .2rem .7rem; border-radius: 999px; margin: .5rem 0; }
+.bubble { max-width: min(560px, 78%); padding: .45rem .65rem .3rem; border-radius: .7rem; font-size: .86rem; line-height: 1.4; box-shadow: 0 1px 1px rgba(0,0,0,.06); word-wrap: break-word; white-space: pre-wrap; }
+.bubble.in { align-self: flex-start; background: white; border-top-left-radius: .15rem; }
+.bubble.out { align-self: flex-end; background: #D9FDD3; border-top-right-radius: .15rem; }
+.bubble.failed { background: #FFEBEE; }
+.bubble .meta { display: flex; justify-content: flex-end; gap: .3rem; font-size: .66rem; color: #667; margin-top: .15rem; white-space: nowrap; }
+.bubble .ticks.read { color: #34B7F1; }
+.bubble .tpl { font-size: .68rem; color: #128C4A; font-weight: 600; margin-bottom: .2rem; }
+.bubble .err { font-size: .72rem; color: #C62828; margin-top: .2rem; }
+.bubble img.media { display: block; max-width: 100%; max-height: 320px; border-radius: .45rem; margin-bottom: .25rem; cursor: zoom-in; background: #eee; min-width: 120px; min-height: 80px; }
+.bubble audio { display: block; width: 260px; max-width: 100%; margin-bottom: .2rem; }
+.bubble video { display: block; max-width: 100%; max-height: 320px; border-radius: .45rem; margin-bottom: .25rem; }
+.media-load { font-size: .78rem; color: var(--bark); }
+.composer { background: #F7F3EE; border-top: 1px solid var(--border); padding: .6rem .7rem; display: flex; gap: .45rem; align-items: flex-end; }
+.composer textarea { flex: 1; resize: none; min-height: 40px; max-height: 140px; padding: .55rem .75rem; border: 1.5px solid var(--border); border-radius: 1.2rem; font-family: inherit; font-size: .88rem; line-height: 1.35; background: white; }
+.composer textarea:focus { outline: none; border-color: var(--wa); }
+.icon-btn { flex: 0 0 40px; height: 40px; border-radius: 50%; border: none; background: white; color: var(--bark); font-size: 1.05rem; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.icon-btn:hover:not(:disabled) { background: #F0EBE4; }
+.icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+.icon-btn.send { background: var(--wa); color: white; }
+.icon-btn.send:hover:not(:disabled) { background: var(--wa2); }
+.icon-btn.rec { background: #E53935; color: white; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(229,57,53,.18); } }
+.rec-bar { flex: 1; display: flex; align-items: center; gap: .6rem; font-size: .85rem; color: #C62828; padding: 0 .4rem; height: 40px; }
+.closed-bar { background: #FFF8E1; border-top: 1px solid #FFE082; padding: .6rem .9rem; font-size: .8rem; color: #6D4C41; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.closed-bar select { padding: .35rem .5rem; border: 1.5px solid var(--border); border-radius: var(--radius-sm); font-size: .8rem; }
+.empty-thread { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--bark); padding: 2rem; font-size: .9rem; }
+.quick-menu { position: absolute; bottom: 52px; left: 0; background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg); width: 270px; display: none; z-index: 20; padding: .3rem; }
+.quick-menu.open { display: block; }
+.quick-menu button { display: block; width: 100%; text-align: left; border: none; background: none; padding: .45rem .55rem; border-radius: .35rem; font-size: .8rem; cursor: pointer; }
+.quick-menu button:hover { background: #E7F8EE; }
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 999; cursor: zoom-out; }
+.lightbox.open { display: flex; }
+.lightbox img { max-width: 94vw; max-height: 92vh; border-radius: .4rem; }
+.tpl-row { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .7rem .8rem; margin-bottom: .7rem; background: #FFFDF9; }
+.tpl-row h4 { font-size: .85rem; margin-bottom: .5rem; }
+.tpl-row .form-row { margin-bottom: .4rem; }
+.kv { display: grid; grid-template-columns: 210px 1fr; gap: .4rem 1rem; font-size: .82rem; }
+.kv dt { color: var(--bark); }
+.kv dd { word-break: break-all; }
+.setup-steps { font-size: .82rem; line-height: 1.6; padding-left: 1.1rem; }
+.setup-steps code, .kv code { background: var(--cream2); padding: .05rem .35rem; border-radius: .25rem; font-size: .78rem; }
+@media (max-width: 820px) {
+  .inbox { grid-template-columns: 1fr; height: calc(100vh - 170px); }
+  .inbox.show-thread .conv-col { display: none; }
+  .inbox:not(.show-thread) .thread-col { display: none; }
+  .back-btn { display: inline-flex; }
+  .kv { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+<div class="lightbox" id="lightbox"><img alt=""></div>
+
+<!-- ═══ Modal : réglages API WhatsApp ═══ -->
+<div id="cfgOverlay" class="overlay">
+  <div class="dialog wide">
+    <h3>⚙️ WhatsApp Cloud API</h3>
+    <p class="desc">Connexion à Meta et modèles de messages utilisés quand la cliente ne vous a pas écrit depuis plus de 24 h.</p>
+    <dl class="kv" id="cfgInfo"></dl>
+
+    <div class="section-title">Modèles Meta (approuvés dans WhatsApp Manager)</div>
+    <p class="form-hint" style="margin-bottom:.6rem;">
+      Dans le modèle Meta, les variables s'écrivent <code>{{1}}</code>, <code>{{2}}</code>… Indique ici quelle info va dans chaque variable, dans l'ordre.<br>
+      Variables possibles : <code>prenom</code> <code>nom</code> <code>articles_ligne</code> <code>total</code> <code>sous_total</code> <code>frais</code> <code>livraison_ligne</code> <code>bureau</code> <code>wilaya</code> <code>commune</code> <code>tracking</code> <code>commande</code> <code>boutique</code>
+    </p>
+    <div id="metaTplList" class="form-hint" style="margin-bottom:.6rem;"></div>
+    <div id="tplRows"></div>
+    <label class="checkbox-row"><input type="checkbox" id="cfgPreferText" checked> Si la cliente m'a écrit dans les dernières 24 h, envoyer plutôt le texte de Réglages (plus personnel)</label>
+    <div class="dialog-btns">
+      <button class="btn btn-ghost" type="button" onclick="closeOverlay('cfgOverlay')">Fermer</button>
+      <button class="btn btn-primary" type="button" id="cfgSave">💾 Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Modal : nouvelle conversation ═══ -->
+<div id="newOverlay" class="overlay">
+  <div class="dialog">
+    <h3>Nouvelle conversation</h3>
+    <p class="desc">Numéro WhatsApp de la cliente. Si elle ne vous a jamais écrit, seul un modèle Meta approuvé peut lui être envoyé.</p>
+    <div class="form-group"><label>Téléphone</label><input type="tel" id="newPhone" placeholder="0550123456"></div>
+    <div class="dialog-btns">
+      <button class="btn btn-ghost" type="button" onclick="closeOverlay('newOverlay')">Annuler</button>
+      <button class="btn btn-primary" type="button" id="newGo">Ouvrir</button>
+    </div>
+  </div>
+</div>
+
+<div class="container msg-page">
+  <div id="configBanner"></div>
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Messages WhatsApp</h1>
+      <div class="page-sub" id="pageSub">Chargement…</div>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+      <button class="btn btn-ghost btn-sm" type="button" id="btnNew">＋ Nouvelle conversation</button>
+      <button class="btn btn-ghost btn-sm" type="button" id="btnCfg">⚙️ Modèles API</button>
+    </div>
+  </div>
+
+  <div class="inbox" id="inbox">
+    <div class="conv-col">
+      <div class="conv-search"><input type="search" id="convSearch" placeholder="Rechercher un nom ou un numéro…"></div>
+      <div class="conv-list" id="convList"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+    <div class="thread-col" id="threadCol">
+      <div class="empty-thread">Choisis une conversation à gauche.</div>
+    </div>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script>
+renderNav('messages.html');
+
+const KINDS = [
+  ['confirm', '✅ Demande de confirmation'], ['shipped', '📦 Colis expédié'], ['delivery', '🛵 En cours de livraison'],
+  ['stopdesk', '📍 Arrivé au bureau'], ['no_answer', '📞 Client injoignable'], ['custom', '✍️ Message libre / relance']
+];
+let convs = [];
+let current = null;      // wa_id ouvert
+let threadData = null;   // { contact, messages, orders }
+let threadHash = '';
+let sending = false;
+const mediaCache = new Map(); // media_id → objectURL
+
+// ── Utilitaires ───────────────────────────────────────────────────────────────
+function initials(name, waId) {
+  const n = String(name || '').trim();
+  if (!n) return '#' + String(waId || '').slice(-2);
+  return n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function localPhone(waId) {
+  const d = String(waId || '');
+  return d.startsWith('213') && d.length === 12 ? '0' + d.slice(3) : '+' + d;
+}
+function prettyPhone(waId) {
+  const l = localPhone(waId);
+  return /^0\d{9}$/.test(l) ? `${l.slice(0, 4)} ${l.slice(4, 6)} ${l.slice(6, 8)} ${l.slice(8)}` : l;
+}
+function shortTime(v) {
+  const d = parseAnyDate(v);
+  if (!d) return '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+}
+function hm(v) { const d = parseAnyDate(v); return d ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''; }
+function dayLabel(v) {
+  const d = parseAnyDate(v);
+  if (!d) return '';
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return "Aujourd'hui";
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Hier';
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function windowLeft(contact) {
+  if (!contact?.last_in_at) return 0;
+  return Math.max(0, 24 * 3600 * 1000 - (Date.now() - parseAnyDate(contact.last_in_at).getTime()));
+}
+function linkify(escaped) {
+  return escaped.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+}
+
+// ── Liste des conversations ───────────────────────────────────────────────────
+async function loadConvs() {
+  try {
+    convs = await api('/api/wa/conversations');
+    renderConvs();
+  } catch (err) {
+    document.getElementById('convList').innerHTML = `<div class="empty-state" style="margin:1rem;">${esc(err.message)}</div>`;
+  }
+}
+function renderConvs() {
+  const q = normTxt(document.getElementById('convSearch').value);
+  const qd = q.replace(/\D/g, '');
+  const list = convs.filter(c => !q || normTxt(c.name).includes(q) || (qd && (c.wa_id.includes(qd) || localPhone(c.wa_id).includes(qd))));
+  const el = document.getElementById('convList');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state" style="margin:1rem;padding:2rem 1rem;">${convs.length ? 'Aucun résultat' : 'Aucune conversation pour l\'instant.<br><small>Les messages de tes clientes apparaîtront ici dès que le webhook est configuré.</small>'}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(c => `
+    <div class="conv${c.wa_id === current ? ' active' : ''}${c.unread ? ' unread-row' : ''}" data-wa="${esc(c.wa_id)}">
+      <div class="avatar">${esc(initials(c.name, c.wa_id))}${c.window_open ? '<span class="dot" title="Fenêtre de 24 h ouverte"></span>' : ''}</div>
+      <div class="conv-main">
+        <div class="conv-top"><span class="conv-name">${esc(c.name || prettyPhone(c.wa_id))}</span><span class="conv-time">${esc(shortTime(c.last_message_at))}</span></div>
+        <div class="conv-bottom"><span class="conv-prev">${c.last_direction === 'out' ? '↪ ' : ''}${esc(String(c.last_preview || '').split('\n')[0])}</span>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── Conversation ──────────────────────────────────────────────────────────────
+async function openConv(waId, { push = true } = {}) {
+  current = waId;
+  threadHash = '';
+  threadData = null;
+  document.getElementById('inbox').classList.add('show-thread');
+  if (push) history.replaceState(null, '', `?wa=${waId}`);
+  renderConvs();
+  document.getElementById('threadCol').innerHTML = '<div class="empty-thread"><div class="spinner"></div></div>';
+  await loadThread(true);
+  const c = convs.find(x => x.wa_id === waId);
+  if (c?.unread) {
+    api(`/api/wa/conversations/${waId}/read`, { method: 'POST' }).then(() => { c.unread = 0; renderConvs(); refreshWaBadge(); }).catch(() => {});
+  }
+}
+async function loadThread(first = false) {
+  if (!current) return;
+  const waId = current;
+  try {
+    const d = await api(`/api/wa/conversations/${waId}`);
+    if (waId !== current) return;
+    const hash = JSON.stringify([d.messages.map(m => [m.id, m.status]), d.contact?.last_in_at, d.orders.length]);
+    if (!first && hash === threadHash) { updateWindowBadge(); return; }
+    threadHash = hash;
+    threadData = d;
+    renderThread(first);
+    if (!first && d.contact?.unread) {
+      api(`/api/wa/conversations/${waId}/read`, { method: 'POST' }).then(refreshWaBadge).catch(() => {});
+    }
+  } catch (err) {
+    if (first) document.getElementById('threadCol').innerHTML = `<div class="empty-thread">${esc(err.message)}</div>`;
+  }
+}
+function renderThread(scrollBottom) {
+  const col = document.getElementById('threadCol');
+  const d = threadData;
+  const contact = d.contact || {};
+  const prevThread = col.querySelector('.thread');
+  const nearBottom = prevThread ? prevThread.scrollHeight - prevThread.scrollTop - prevThread.clientHeight < 120 : true;
+  const keepComposer = !!col.querySelector('#composerWrap #msgInput, #composerWrap .rec-bar') && col.dataset.wa === d.wa_id;
+  const name = contact.name || (d.orders[0]?.customer?.name) || prettyPhone(d.wa_id);
+
+  let lastDay = '';
+  const bubbles = d.messages.map(m => {
+    const day = dayLabel(m.created_at);
+    const sep = day !== lastDay ? `<div class="day-sep">${esc(day)}</div>` : '';
+    lastDay = day;
+    return sep + renderBubble(m);
+  }).join('');
+
+  const top = `
+    <div class="thread-head">
+      <button class="btn btn-ghost btn-sm back-btn" type="button" id="backBtn">←</button>
+      <div class="avatar">${esc(initials(name, d.wa_id))}</div>
+      <div class="who"><b>${esc(name)}</b><small>${esc(prettyPhone(d.wa_id))}</small></div>
+      <span id="winBadge"></span>
+      <button class="btn-xs btn-xs-call" type="button" onclick="location.href='tel:${esc(localPhone(d.wa_id))}'">📞 Appeler</button>
+    </div>
+    ${d.orders.length ? `<div class="orders-strip">🛍 ${d.orders.slice(0, 4).map(o => `
+      <a href="orders.html?q=${encodeURIComponent(o.customer?.phone || '')}" class="ochip" title="${esc((o.items || []).map(i => `${i.name} x${i.qty}`).join(', '))}">
+        #${esc(shortId(o.id))} · ${esc(fmtDA(o.total_amount))} · ${statusBadge(o.status)}</a>`).join('')}
+      ${d.orders.length > 4 ? `<span>+${d.orders.length - 4}</span>` : ''}</div>` : ''}
+    <div class="thread" id="thread">${bubbles || '<div class="empty-thread">Aucun message avec cette cliente pour l\'instant.</div>'}</div>`;
+  if (keepComposer) {
+    // On garde la zone d'écriture telle quelle (texte en cours, focus, enregistrement)
+    let topEl = col.querySelector('#threadTop');
+    topEl.innerHTML = top;
+  } else {
+    col.innerHTML = `<div id="threadTop" style="display:contents;">${top}</div><div id="composerWrap"></div>`;
+    col.dataset.wa = d.wa_id;
+    renderComposer('');
+  }
+  updateWindowBadge();
+  loadMedia(col);
+  const th = document.getElementById('thread');
+  if (scrollBottom || nearBottom) th.scrollTop = th.scrollHeight;
+  document.getElementById('backBtn').onclick = () => { document.getElementById('inbox').classList.remove('show-thread'); current = null; history.replaceState(null, '', location.pathname); renderConvs(); };
+}
+function renderBubble(m) {
+  const out = m.direction === 'out';
+  let content = '';
+  if (m.type === 'template') {
+    content = `<div class="tpl">📋 Modèle ${esc(m.template_name || '')}</div>${esc(String(m.body || '').replace(/^\[Modèle [^\]]*\]\s*/, ''))}`;
+  } else if (m.type === 'image' || m.type === 'sticker') {
+    content = (m.media_id ? `<img class="media" data-media="${esc(m.media_id)}" alt="">` : '📷 Photo') + (m.body ? linkify(esc(m.body)) : '');
+  } else if (m.type === 'audio') {
+    content = m.media_id ? `<audio controls preload="none" data-media="${esc(m.media_id)}"></audio>` : '🎤 Vocal';
+  } else if (m.type === 'video') {
+    content = (m.media_id ? `<video controls preload="none" data-media="${esc(m.media_id)}"></video>` : '🎬 Vidéo') + (m.body ? linkify(esc(m.body)) : '');
+  } else if (m.type === 'document') {
+    content = m.media_id ? `<a href="#" data-doc="${esc(m.media_id)}" data-name="${esc(m.media_filename || 'document')}">📄 ${esc(m.media_filename || 'Document')}</a>${m.body ? '\n' + linkify(esc(m.body)) : ''}` : '📄 Document';
+  } else {
+    content = linkify(esc(m.body || ''));
+  }
+  const ticks = out ? ({ sent: '<span class="ticks">✓</span>', delivered: '<span class="ticks">✓✓</span>', read: '<span class="ticks read">✓✓</span>', failed: '<span class="ticks">⚠️</span>' }[m.status] || '🕓') : '';
+  return `<div class="bubble ${out ? 'out' : 'in'}${m.status === 'failed' ? ' failed' : ''}">${content}${m.status === 'failed' ? `<div class="err">Non délivré${m.error ? ' : ' + esc(m.error) : ''}</div>` : ''}<div class="meta">${m.kind && m.kind !== 'manual' && out ? esc((WA_KIND_LABELS[m.kind] || m.kind).replace(/^\S+\s/, '')) + ' · ' : ''}${esc(hm(m.created_at))} ${ticks}</div></div>`;
+}
+// Les médias passent par le serveur (token Meta) : on les charge en blob
+async function mediaUrl(id) {
+  if (mediaCache.has(id)) return mediaCache.get(id);
+  const res = await api(`/api/wa/media/${encodeURIComponent(id)}`, { raw: true });
+  if (!res.ok) throw new Error('indisponible');
+  const url = URL.createObjectURL(await res.blob());
+  mediaCache.set(id, url);
+  return url;
+}
+function loadMedia(root) {
+  root.querySelectorAll('img[data-media]').forEach(async img => {
+    try { img.src = await mediaUrl(img.dataset.media); }
+    catch { img.replaceWith(Object.assign(document.createElement('div'), { className: 'media-load', textContent: '📷 Photo expirée ou indisponible' })); }
+  });
+  root.querySelectorAll('audio[data-media]').forEach(async el => {
+    try { el.src = await mediaUrl(el.dataset.media); }
+    catch { el.replaceWith(Object.assign(document.createElement('div'), { className: 'media-load', textContent: '🎤 Vocal expiré ou indisponible' })); }
+  });
+  root.querySelectorAll('video[data-media]').forEach(el => {
+    const load = async () => {
+      if (el.src) return;
+      try { el.src = await mediaUrl(el.dataset.media); el.preload = 'auto'; }
+      catch { showToast('⚠️ Média expiré ou indisponible'); }
+    };
+    if (mediaCache.has(el.dataset.media)) el.src = mediaCache.get(el.dataset.media);
+    else el.addEventListener('play', load, { once: true });
+    // Chrome ne déclenche pas "play" sans src : un clic charge le média
+    el.addEventListener('click', load, { once: true });
+    el.addEventListener('pointerdown', load, { once: true });
+  });
+}
+function updateWindowBadge() {
+  const el = document.getElementById('winBadge');
+  if (!el || !threadData) return;
+  const left = windowLeft(threadData.contact);
+  el.innerHTML = left > 0
+    ? `<span class="win open" title="Vous pouvez répondre librement jusqu'à la fin de la fenêtre">🟢 Réponse libre encore ${Math.floor(left / 3600000)} h ${String(Math.floor(left % 3600000 / 60000)).padStart(2, '0')}</span>`
+    : '<span class="win closed" title="La cliente ne vous a pas écrit depuis plus de 24 h">🔒 Modèle uniquement</span>';
+  const wasOpen = el.dataset.open === '1';
+  el.dataset.open = left > 0 ? '1' : '0';
+  if (el.dataset.init && wasOpen !== left > 0) renderComposer(document.getElementById('msgInput')?.value || '');
+  el.dataset.init = '1';
+}
+
+// ── Zone d'écriture ───────────────────────────────────────────────────────────
+let recorder = null, recChunks = [], recStart = 0, recTimer = null, recCancel = false;
+function renderComposer(draft = '') {
+  const wrap = document.getElementById('composerWrap');
+  if (!wrap || !threadData) return;
+  const open = windowLeft(threadData.contact) > 0;
+  const tplKinds = KINDS.filter(([k]) => WA_API?.config?.templates?.[k]?.name);
+  const closed = `
+    <div class="closed-bar">
+      🔒 Plus de 24 h sans message de la cliente : WhatsApp n'autorise qu'un <b>modèle approuvé</b>. Dès qu'elle répond, tu peux écrire librement.
+      ${tplKinds.length ? `<select id="tplKind">${tplKinds.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
+        <button class="btn btn-wa btn-sm" type="button" id="tplSend">📋 Envoyer le modèle</button>`
+        : '<button class="btn btn-ghost btn-sm" type="button" onclick="openCfg()">⚙️ Configurer un modèle</button>'}
+    </div>`;
+  wrap.innerHTML = (open ? '' : closed) + `
+    <div class="composer" style="position:relative;">
+      <div class="quick-menu" id="quickMenu">${KINDS.map(([k, l]) => `<button type="button" data-quick="${k}">${esc(l)}</button>`).join('')}</div>
+      <button class="icon-btn" type="button" id="quickBtn" title="Insérer un message type" ${open ? '' : 'disabled'}>⚡</button>
+      <button class="icon-btn" type="button" id="attachBtn" title="Envoyer une photo, un document…" ${open ? '' : 'disabled'}>📎</button>
+      <input type="file" id="fileInput" hidden accept="image/*,video/mp4,audio/*,application/pdf,.doc,.docx,.xls,.xlsx">
+      <div id="inputZone" style="flex:1;display:flex;">
+        <textarea id="msgInput" rows="1" placeholder="${open ? 'Écrire un message… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)' : 'Fenêtre fermée : envoie un modèle ci-dessus'}" ${open ? '' : 'disabled'}></textarea>
+      </div>
+      <button class="icon-btn" type="button" id="micBtn" title="Enregistrer un vocal" ${open ? '' : 'disabled'}>🎤</button>
+      <button class="icon-btn send" type="button" id="sendBtn" title="Envoyer" ${open ? '' : 'disabled'}>➤</button>
+    </div>`;
+  const ta = document.getElementById('msgInput');
+  ta.value = draft;
+  autoGrow(ta);
+  ta.addEventListener('input', () => autoGrow(ta));
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } });
+  document.getElementById('sendBtn').onclick = sendText;
+  document.getElementById('attachBtn').onclick = () => document.getElementById('fileInput').click();
+  document.getElementById('fileInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) sendFile(f); };
+  document.getElementById('micBtn').onclick = toggleRecord;
+  document.getElementById('quickBtn').onclick = e => { e.stopPropagation(); document.getElementById('quickMenu').classList.toggle('open'); };
+  document.getElementById('quickMenu').onclick = e => {
+    const b = e.target.closest('[data-quick]');
+    if (!b) return;
+    document.getElementById('quickMenu').classList.remove('open');
+    insertQuick(b.dataset.quick);
+  };
+  const ts = document.getElementById('tplSend');
+  if (ts) ts.onclick = sendTemplate;
+}
+function autoGrow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; }
+document.addEventListener('click', e => { if (!e.target.closest('#quickMenu') && !e.target.closest('#quickBtn')) document.getElementById('quickMenu')?.classList.remove('open'); });
+
+function insertQuick(kind) {
+  const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  const order = threadData.orders[0];
+  const vars = order ? orderVars(order, s) : { prenom: String(threadData.contact?.name || '').split(/\s+/)[0] || '', boutique: s.shop_name || 'Nidly' };
+  const ta = document.getElementById('msgInput');
+  ta.value = fillTemplate(s.wa_templates?.[kind] ?? DEFAULT_SETTINGS_CLIENT.wa_templates[kind], vars);
+  autoGrow(ta);
+  ta.focus();
+  if (!order) showToast('ℹ️ Aucune commande trouvée pour ce numéro : vérifie le texte avant d\'envoyer', 4000);
+}
+
+function pushLocal(message) {
+  if (!threadData || !message) return;
+  threadData.messages.push(message);
+  threadHash = '';
+  renderThread(true);
+  const c = convs.find(x => x.wa_id === current);
+  if (c) { c.last_message_at = message.created_at; c.last_preview = message.body || '📎'; c.last_direction = 'out'; }
+  else loadConvs();
+  convs.sort((a, b) => String(b.last_message_at || '').localeCompare(String(a.last_message_at || '')));
+  renderConvs();
+}
+async function sendText() {
+  const ta = document.getElementById('msgInput');
+  const body = ta.value.trim();
+  if (!body || sending) return;
+  sending = true;
+  document.getElementById('sendBtn').disabled = true;
+  try {
+    const r = await api(`/api/wa/conversations/${current}/text`, { method: 'POST', body: { body } });
+    ta.value = '';
+    pushLocal(r.message);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { sending = false; const b = document.getElementById('sendBtn'); if (b) b.disabled = false; document.getElementById('msgInput')?.focus(); }
+}
+async function sendFile(file, { voice = false } = {}) {
+  if (file.size > 16 * 1024 * 1024) return showToast('⚠️ Fichier trop lourd (16 Mo max)');
+  let caption = '';
+  if (!voice && /^(image|video)\//.test(file.type)) caption = document.getElementById('msgInput').value.trim();
+  const fd = new FormData();
+  fd.append('file', file, file.name || (voice ? 'vocal.webm' : 'fichier'));
+  if (caption) fd.append('caption', caption);
+  if (voice) fd.append('voice', '1');
+  showToast(voice ? '⏳ Envoi du vocal…' : '⏳ Envoi du fichier…', 10000);
+  try {
+    const res = await fetch(API_URL + `/api/wa/conversations/${current}/media`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) return logout();
+    if (!res.ok) throw new Error(data.message || `Erreur ${res.status}`);
+    if (caption) document.getElementById('msgInput').value = '';
+    showToast(voice ? '🎤 Vocal envoyé' : '📎 Fichier envoyé');
+    pushLocal(data.message);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+}
+async function sendTemplate() {
+  const kind = document.getElementById('tplKind').value;
+  const tpl = WA_API?.config?.templates?.[kind];
+  const order = threadData.orders[0];
+  const ok = await confirmDialog({
+    title: 'Envoyer le modèle WhatsApp ?',
+    text: `Modèle « ${tpl?.name} » à ${threadData.contact?.name || prettyPhone(current)}.` + (order ? `\nVariables remplies avec la dernière commande #${shortId(order.id)}.` : '\nAucune commande trouvée : seules les variables prénom / boutique seront remplies.'),
+    okLabel: '📋 Envoyer'
+  });
+  if (!ok) return;
+  try {
+    const r = await api(`/api/wa/conversations/${current}/template`, { method: 'POST', body: { kind } });
+    showToast('📋 Modèle envoyé');
+    pushLocal(r.message);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+}
+
+// ── Vocaux ────────────────────────────────────────────────────────────────────
+async function toggleRecord() {
+  if (recorder && recorder.state === 'recording') { stopRecord(false); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return showToast('⚠️ Enregistrement audio non supporté par ce navigateur');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return showToast('⚠️ Accès au micro refusé'); }
+  const type = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  recChunks = []; recCancel = false;
+  recorder.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    clearInterval(recTimer);
+    const mime = (recorder.mimeType || type || 'audio/webm').split(';')[0];
+    const blob = new Blob(recChunks, { type: mime });
+    restoreInput();
+    if (recCancel || blob.size < 1500) return;
+    const ext = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : 'webm';
+    sendFile(new File([blob], `vocal.${ext}`, { type: mime }), { voice: true });
+  };
+  recorder.start();
+  recStart = Date.now();
+  const zone = document.getElementById('inputZone');
+  zone.dataset.prev = document.getElementById('msgInput').value;
+  zone.innerHTML = `<div class="rec-bar">🔴 <span id="recTime">0:00</span> Enregistrement… <button class="btn btn-ghost btn-sm" type="button" id="recCancel">Annuler</button></div>`;
+  document.getElementById('recCancel').onclick = () => stopRecord(true);
+  const mic = document.getElementById('micBtn');
+  mic.classList.add('rec'); mic.textContent = '⏹'; mic.title = 'Arrêter et envoyer';
+  document.getElementById('sendBtn').disabled = true;
+  recTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - recStart) / 1000);
+    const el = document.getElementById('recTime');
+    if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (s >= 300) stopRecord(false); // 5 min max
+  }, 250);
+}
+function stopRecord(cancel) { recCancel = cancel; if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+function restoreInput() {
+  const zone = document.getElementById('inputZone');
+  const prev = zone?.dataset.prev || '';
+  renderComposer(prev);
+}
+
+// ── Réglages API ──────────────────────────────────────────────────────────────
+let metaTemplates = null;
+async function openCfg() {
+  await loadWaApi(true);
+  const c = WA_API || {};
+  const webhook = `${location.origin}/api/wa/webhook`;
+  document.getElementById('cfgInfo').innerHTML = `
+    <dt>Connexion à Meta</dt><dd>${c.configured ? `✅ Configurée (numéro ${esc(c.phone_number_id || '')}, API ${esc(c.api_version || '')})` : '❌ Ajoute <code>WHATSAPP_TOKEN</code> et <code>WHATSAPP_PHONE_NUMBER_ID</code> dans les variables du serveur (Render → Environment)'}</dd>
+    <dt>Base de données</dt><dd>${!c.database ? '⚠️ Pas de Supabase (mode démo, messages en mémoire)' : c.tables_ok ? '✅ Tables WhatsApp prêtes' : '⚠️ Exécute <code>supabase-migration-whatsapp.sql</code> dans Supabase (SQL Editor)'}</dd>
+    <dt>URL du webhook</dt><dd><code>${esc(webhook)}</code> <button class="btn-xs btn-xs-copy" type="button" id="copyHook">Copier</button><br><span class="form-hint">À coller dans Meta → WhatsApp → Configuration → « URL de rappel ». Coche ensuite le champ <b>messages</b>.</span></dd>
+    <dt>Token de vérification</dt><dd>${c.verify_token_set ? '✅ Défini (<code>WHATSAPP_VERIFY_TOKEN</code>, à recopier dans Meta)' : '❌ Ajoute <code>WHATSAPP_VERIFY_TOKEN</code> (texte libre) dans les variables du serveur'}</dd>
+    <dt>Signature des webhooks</dt><dd>${c.app_secret_set ? '✅ Vérifiée (WHATSAPP_APP_SECRET)' : '⚠️ Non vérifiée — ajoute <code>WHATSAPP_APP_SECRET</code> (App Meta → Paramètres → Général → Clé secrète)'}</dd>
+    <dt>Vocaux</dt><dd>${c.audio_conversion ? '✅ Conversion audio disponible' : '⚠️ ffmpeg-static non installé (npm install)'}</dd>`;
+  document.getElementById('copyHook').onclick = e => copyText(webhook, e.currentTarget);
+  const cfg = c.config || { templates: {} };
+  document.getElementById('cfgPreferText').checked = cfg.prefer_text_in_window !== false;
+  document.getElementById('tplRows').innerHTML = KINDS.map(([k, l]) => {
+    const t = cfg.templates?.[k] || {};
+    const params = t.params?.length ? t.params.join(', ') : (k === 'confirm' ? 'prenom, articles_ligne, total, livraison_ligne' : 'prenom');
+    return `<div class="tpl-row" data-kind="${k}">
+      <h4>${esc(l)}</h4>
+      <div class="form-row">
+        <div class="form-group"><label>Nom du modèle Meta <small>(vide = pas de modèle)</small></label><input type="text" class="t-name" list="metaTplNames" value="${esc(t.name || '')}" placeholder="ex : confirmation_commande"></div>
+        <div class="form-group" style="max-width:110px;"><label>Langue</label><input type="text" class="t-lang" value="${esc(t.language || 'fr')}"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Variables {{1}}, {{2}}… (dans l'ordre)</label><input type="text" class="t-params" value="${esc(params)}"></div>
+        <div class="form-group"><label>Image d'en-tête <small>(si le modèle a une image)</small></label><input type="url" class="t-img" value="${esc(t.header_image || '')}" placeholder="https://www.everglintdz.store/assets/…jpg"></div>
+      </div>
+    </div>`;
+  }).join('') + '<datalist id="metaTplNames"></datalist>';
+  openOverlay('cfgOverlay');
+  const info = document.getElementById('metaTplList');
+  if (!c.configured) { info.textContent = ''; return; }
+  if (!c.waba_set) { info.innerHTML = 'ℹ️ Ajoute <code>WHATSAPP_WABA_ID</code> pour voir ici la liste de tes modèles Meta.'; return; }
+  info.textContent = 'Chargement de tes modèles Meta…';
+  try {
+    metaTemplates = await api('/api/wa/templates');
+    document.getElementById('metaTplNames').innerHTML = metaTemplates.filter(t => t.status === 'APPROVED').map(t => `<option value="${esc(t.name)}">${esc(t.language)} · ${t.variables} variable(s)</option>`).join('');
+    info.innerHTML = metaTemplates.length
+      ? '<b>Tes modèles Meta :</b> ' + metaTemplates.map(t => `<span title="${esc(t.body)}" style="white-space:nowrap;">${t.status === 'APPROVED' ? '✅' : t.status === 'REJECTED' ? '❌' : '⏳'} <code>${esc(t.name)}</code> (${esc(t.language)}, ${t.variables} var.${t.header_format ? ', en-tête ' + esc(t.header_format.toLowerCase()) : ''})</span>`).join(' &nbsp;')
+      : 'Aucun modèle Meta pour l\'instant. Crée-le dans WhatsApp Manager → Modèles de messages.';
+  } catch (err) { info.textContent = '⚠️ ' + err.message; }
+}
+document.getElementById('cfgSave').addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  const templates = {};
+  document.querySelectorAll('#tplRows .tpl-row').forEach(row => {
+    templates[row.dataset.kind] = {
+      name: row.querySelector('.t-name').value.trim(),
+      language: row.querySelector('.t-lang').value.trim() || 'fr',
+      params: row.querySelector('.t-params').value,
+      header_image: row.querySelector('.t-img').value.trim()
+    };
+  });
+  // Vérifie le nombre de variables par rapport au modèle Meta
+  if (metaTemplates) {
+    for (const [k, t] of Object.entries(templates)) {
+      if (!t.name) continue;
+      const m = metaTemplates.find(x => x.name === t.name.toLowerCase() && (!t.language || x.language === t.language));
+      const n = t.params.split(',').map(s => s.trim()).filter(Boolean).length;
+      if (m && m.variables !== n && !await confirmDialog({ title: 'Nombre de variables différent', text: `Le modèle « ${m.name} » attend ${m.variables} variable(s), tu en as indiqué ${n} pour « ${KINDS.find(x => x[0] === k)[1]} ». Enregistrer quand même ?`, okLabel: 'Enregistrer' })) return;
+      if (m && m.header_format === 'IMAGE' && !t.header_image) showToast(`⚠️ Le modèle « ${m.name} » a une image d'en-tête : renseigne l'URL de l'image`, 6000);
+    }
+  }
+  btn.disabled = true;
+  try {
+    const r = await api('/api/wa/config', { method: 'PUT', body: { templates, prefer_text_in_window: document.getElementById('cfgPreferText').checked } });
+    WA_API.config = r.config;
+    showToast(r.persisted ? '💾 Modèles enregistrés' : '⚠️ Enregistrés temporairement (base de données indisponible)', 4000);
+    closeOverlay('cfgOverlay');
+    if (threadData) renderComposer(document.getElementById('msgInput')?.value || '');
+  } catch (err) { showToast('❌ ' + err.message); }
+  finally { btn.disabled = false; }
+});
+
+// ── Évènements ────────────────────────────────────────────────────────────────
+document.getElementById('convList').addEventListener('click', e => {
+  const c = e.target.closest('[data-wa]');
+  if (c) openConv(c.dataset.wa);
+});
+document.getElementById('convSearch').addEventListener('input', renderConvs);
+document.getElementById('btnCfg').addEventListener('click', openCfg);
+document.getElementById('btnNew').addEventListener('click', () => { document.getElementById('newPhone').value = ''; openOverlay('newOverlay'); setTimeout(() => document.getElementById('newPhone').focus(), 50); });
+document.getElementById('newGo').addEventListener('click', () => {
+  const n = toWaNumber(document.getElementById('newPhone').value);
+  if (!n) return showToast('⚠️ Numéro invalide');
+  closeOverlay('newOverlay');
+  openConv(n);
+});
+document.getElementById('newPhone').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('newGo').click(); });
+document.getElementById('threadCol').addEventListener('click', async e => {
+  const img = e.target.closest('img.media');
+  if (img?.src) { const lb = document.getElementById('lightbox'); lb.querySelector('img').src = img.src; lb.classList.add('open'); return; }
+  const doc = e.target.closest('[data-doc]');
+  if (doc) {
+    e.preventDefault();
+    try {
+      const url = await mediaUrl(doc.dataset.doc);
+      const a = Object.assign(document.createElement('a'), { href: url, download: doc.dataset.name });
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch { showToast('⚠️ Document expiré ou indisponible'); }
+  }
+});
+document.getElementById('lightbox').addEventListener('click', e => e.currentTarget.classList.remove('open'));
+
+// Rafraîchissement : conversation ouverte toutes les 5 s, liste toutes les 12 s
+setInterval(() => { if (!document.hidden && current && !(recorder && recorder.state === 'recording')) loadThread(); }, 5000);
+setInterval(() => { if (!document.hidden) loadConvs(); }, 12000);
+setInterval(updateWindowBadge, 60000);
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(async function init() {
+  await Promise.all([loadWaApi(true), loadSettings()]);
+  const sub = document.getElementById('pageSub');
+  if (!WA_API?.configured) {
+    sub.innerHTML = '⚠️ API WhatsApp non configurée — clique sur <b>⚙️ Modèles API</b> pour voir ce qu\'il manque.';
+  } else if (WA_API.database && !WA_API.tables_ok) {
+    sub.innerHTML = '⚠️ Exécute <code>supabase-migration-whatsapp.sql</code> dans Supabase pour garder l\'historique des messages.';
+  } else {
+    sub.textContent = 'Réponds à tes clientes, envoie des photos et des vocaux. Les nouveaux messages arrivent automatiquement.';
+  }
+  await loadConvs();
+  const wa = new URLSearchParams(location.search).get('wa');
+  if (wa && toWaNumber(wa)) openConv(toWaNumber(wa), { push: false });
+})();
+</script>
+</body>
+</html>
