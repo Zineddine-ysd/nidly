@@ -446,16 +446,24 @@ module.exports = function registerWhatsApp(app, deps) {
     res.sendStatus(403);
   });
   let secretWarned = false;
+  // Diagnostic : derniers webhooks reçus (affiché dans Messages > ⚙️)
+  const hookDiag = { received: 0, last_at: null, last_fields: null, signature_failures: 0, last_signature_failure_at: null };
   app.post('/api/wa/webhook', (req, res) => {
     if (WA.appSecret) {
       const sig = String(req.headers['x-hub-signature-256'] || '');
       const expected = 'sha256=' + crypto.createHmac('sha256', WA.appSecret).update(req.rawBody || Buffer.from('')).digest('hex');
       const ok = sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
-      if (!ok) return res.sendStatus(401);
+      if (!ok) {
+        hookDiag.signature_failures++; hookDiag.last_signature_failure_at = nowIso();
+        console.warn('⚠️  Webhook WhatsApp refusé : signature invalide (vérifie WHATSAPP_APP_SECRET = clé secrète de l\'app Meta)');
+        return res.sendStatus(401);
+      }
     } else if (!secretWarned) {
       secretWarned = true;
       console.warn('⚠️  WHATSAPP_APP_SECRET absent : la signature des webhooks WhatsApp n\'est pas vérifiée');
     }
+    hookDiag.received++; hookDiag.last_at = nowIso();
+    try { hookDiag.last_fields = (req.body?.entry || []).flatMap(e => (e.changes || []).map(c => c.field)).join(', ') || null; } catch { /* ignore */ }
     res.sendStatus(200); // répondre vite, Meta renvoie sinon
     processWebhook(req.body).catch(err => console.error('[WhatsApp] webhook', err));
   });
@@ -474,6 +482,7 @@ module.exports = function registerWhatsApp(app, deps) {
         database: !!supabase,
         tables_ok: supabase ? dbOk : null,
         audio_conversion: !!ffmpegPath,
+        webhook: hookDiag,
         config: await getWaConfig()
       });
     } catch (err) { sendError(res, err); }
@@ -481,6 +490,21 @@ module.exports = function registerWhatsApp(app, deps) {
   app.put('/api/wa/config', authMiddleware, async (req, res) => {
     try { const r = await saveWaConfig(req.body || {}); res.json({ config: r.value, persisted: r.persisted }); }
     catch (err) { sendError(res, err); }
+  });
+  // Le compte WhatsApp (WABA) doit être abonné à l'app pour que Meta envoie les webhooks
+  app.get('/api/wa/subscription', authMiddleware, async (req, res) => {
+    try {
+      if (!WA.wabaId) throw userError('WHATSAPP_WABA_ID manquant');
+      const r = await graph('GET', `/${WA.wabaId}/subscribed_apps`);
+      res.json({ subscribed: (r.data || []).length > 0, apps: (r.data || []).map(a => a.whatsapp_business_api_data?.name || a.whatsapp_business_api_data?.id || a.id) });
+    } catch (err) { sendError(res, err, 'Vérification impossible'); }
+  });
+  app.post('/api/wa/subscription', authMiddleware, async (req, res) => {
+    try {
+      if (!WA.wabaId) throw userError('WHATSAPP_WABA_ID manquant');
+      const r = await graph('POST', `/${WA.wabaId}/subscribed_apps`);
+      res.json({ ok: !!r.success });
+    } catch (err) { sendError(res, err, 'Abonnement impossible'); }
   });
   app.get('/api/wa/templates', authMiddleware, async (req, res) => {
     try {
