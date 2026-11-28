@@ -563,7 +563,8 @@ async function openCfg() {
   document.getElementById('cfgPreferText').checked = cfg.prefer_text_in_window !== false;
   document.getElementById('tplRows').innerHTML = KINDS.map(([k, l]) => {
     const t = cfg.templates?.[k] || {};
-    const params = t.params?.length ? t.params.join(', ') : (k === 'confirm' ? 'prenom, articles_ligne, total, livraison_ligne' : 'prenom');
+    // Suggestion de variables seulement si aucun modèle n'est encore configuré (un modèle comme hello_world n'en a aucune)
+    const params = t.params?.length ? t.params.join(', ') : (t.name ? '' : (k === 'confirm' ? 'prenom, articles_ligne, total, livraison_ligne' : 'prenom'));
     return `<div class="tpl-row" data-kind="${k}">
       <h4>${esc(l)}</h4>
       <div class="form-row">
