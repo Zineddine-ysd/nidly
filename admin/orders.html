@@ -189,6 +189,8 @@
     <button class="btn-bar sage" data-bulk="confirm" disabled>✓ Confirmer</button>
     <button class="btn-bar wa" data-bulk="wa" disabled title="Envoie la demande de confirmation sur WhatsApp (API) aux clientes sélectionnées">💬 Confirmation WhatsApp</button>
     <button class="btn-bar wa" data-bulk="wa_reminder" disabled title="Envoie un rappel de confirmation sur WhatsApp (API) aux clientes sélectionnées">🔔 Rappel WhatsApp</button>
+    <button class="btn-bar" data-bulk="sms_confirm" disabled title="Envoie la demande de confirmation par SMS (téléphone Android) aux clientes sélectionnées">📱 Confirmation SMS</button>
+    <button class="btn-bar" data-bulk="sms_reminder" disabled title="Envoie un rappel de confirmation par SMS (téléphone Android) aux clientes sélectionnées">📱 Rappel SMS</button>
     <button class="btn-bar violet" data-bulk="send" disabled>🚀 Envoyer à Yalidine</button>
     <button class="btn-bar" data-bulk="sync" disabled>🔄 Actualiser</button>
     <button class="btn-bar" data-bulk="labels" disabled>🖨 Bordereaux</button>
@@ -509,6 +511,8 @@ function updateSelectionBar() {
     confirm: sel.filter(o => o.status === 'pending').length,
     wa: sel.filter(o => toWaNumber(o.customer?.phone)).length,
     wa_reminder: sel.filter(o => toWaNumber(o.customer?.phone)).length,
+    sms_confirm: sel.filter(o => toWaNumber(o.customer?.phone)).length,
+    sms_reminder: sel.filter(o => toWaNumber(o.customer?.phone)).length,
     send: sel.filter(o => !o.yalidine_tracking && ['pending', 'confirmed'].includes(o.status)).length,
     sync: sel.filter(o => o.yalidine_tracking).length,
     labels: sel.filter(o => o.yalidine_label).length,
@@ -517,7 +521,7 @@ function updateSelectionBar() {
   };
   document.querySelectorAll('#selectionBar [data-bulk]').forEach(b => {
     const k = b.dataset.bulk;
-    b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured) || ((k === 'wa' || k === 'wa_reminder') && !WA_API?.configured);
+    b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured) || ((k === 'wa' || k === 'wa_reminder') && !WA_API?.configured) || ((k === 'sms_confirm' || k === 'sms_reminder') && !SMS_API?.configured);
     const base = b.textContent.replace(/\s*\(\d+\)$/, '');
     b.textContent = counts[k] && k !== 'clear' ? `${base} (${counts[k]})` : base;
   });
@@ -549,6 +553,42 @@ async function loadWaStatus() {
     render();
   } catch { /* tables pas encore créées : on ignore */ }
 }
+// ── SMS (téléphone Android) : envoi groupé ────────────────────────────────────
+let SMS_API = null;
+async function loadSmsApi() {
+  if (SMS_API) return SMS_API;
+  try { SMS_API = await api('/api/sms/config'); } catch { SMS_API = { configured: false }; }
+  updateSelectionBar();
+  return SMS_API;
+}
+loadSmsApi();
+async function bulkSms(orders, btn, kind = 'confirm') {
+  await loadSmsApi();
+  const list = orders.filter(o => toWaNumber(o.customer?.phone));
+  if (!list.length) return;
+  const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  const isReminder = kind === 'reminder';
+  const sample = fillTemplate(s.sms_templates?.[kind] ?? DEFAULT_SETTINGS_CLIENT.sms_templates[kind], orderVars(list[0], s));
+  const notPending = isReminder ? list.filter(o => o.status !== 'pending').length : 0;
+  const ok = await confirmDialog({
+    title: `Envoyer ${isReminder ? 'le rappel' : 'la confirmation'} par SMS à ${list.length} cliente${list.length > 1 ? 's' : ''} ?`,
+    text: `Les SMS partent de ton téléphone Android, un par cliente. Exemple pour ${list[0].customer?.name || 'la première'} :\n\n${sample}` +
+      (notPending ? `\n\n${notPending} commande(s) ne sont plus « en attente » : vérifie qu'elles ont bien besoin d'un rappel.` : '') +
+      `\n\n${list.slice(0, 12).map(o => `• ${o.customer?.name || '—'} — ${o.customer?.phone || ''}`).join('\n')}${list.length > 12 ? `\n… et ${list.length - 12} autre(s)` : ''}`,
+    okLabel: `📤 Envoyer (${list.length})`
+  });
+  if (!ok) return;
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = `⏳ Envoi… (${list.length})`;
+  try {
+    const r = await api('/api/sms/bulk-send', { method: 'POST', body: { order_ids: list.map(o => o.id), kind } });
+    const fails = r.results.filter(x => !x.ok);
+    showToast(`📱 ${r.ok} SMS transmis au téléphone${fails.length ? ` · ${fails.length} échec(s) : ${fails[0].error}` : ''}`, fails.length ? 8000 : 4000);
+    if (fails.length) console.warn('Échecs SMS', fails);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { btn.textContent = label; updateSelectionBar(); }
+}
+
 async function bulkWa(orders, btn, kind = 'confirm') {
   await loadWaApi();
   const list = orders.filter(o => toWaNumber(o.customer?.phone));
@@ -1113,6 +1153,8 @@ document.getElementById('selectionBar').addEventListener('click', e => {
     case 'confirm': bulkStatus(sel, 'confirmed', ['pending'], 'Confirmer'); break;
     case 'wa': bulkWa(sel, b, 'confirm'); break;
     case 'wa_reminder': bulkWa(sel, b, 'reminder'); break;
+    case 'sms_confirm': bulkSms(sel, b, 'confirm'); break;
+    case 'sms_reminder': bulkSms(sel, b, 'reminder'); break;
     case 'send': openBulkSend(sel); break;
     case 'sync': syncYalidine(sel.filter(o => o.yalidine_tracking).map(o => o.id), b); break;
     case 'labels': downloadLabels(sel); break;

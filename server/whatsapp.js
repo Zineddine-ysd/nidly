@@ -737,3 +737,4 @@ module.exports = function registerWhatsApp(app, deps) {
 
 module.exports.toWaId = toWaId;
 module.exports.orderVars = orderVars;
+module.exports.fillTemplate = fillTemplate;

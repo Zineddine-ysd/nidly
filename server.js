@@ -413,6 +413,10 @@ const DEFAULT_SETTINGS = {
     no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
     custom: "Bonjour {prenom}, "
   },
+  sms_templates: {
+    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS.",
+    reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS."
+  },
   parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
   calculator: {
     mini:     { XL: 1, L: 2, M: 3 },
@@ -458,6 +462,12 @@ function sanitizeSettings(input) {
     s.wa_templates = {};
     for (const [k, v] of Object.entries(input.wa_templates)) {
       if (/^[a-z_]{1,30}$/.test(k)) s.wa_templates[k] = String(v ?? '').slice(0, 2000);
+    }
+  }
+  if (isPlainObject(input.sms_templates)) {
+    s.sms_templates = {};
+    for (const k of ['confirm', 'reminder']) {
+      if (input.sms_templates[k] !== undefined) s.sms_templates[k] = String(input.sms_templates[k] ?? '').slice(0, 640);
     }
   }
   const num = (v, def, max = 10000) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : def; };
@@ -1820,6 +1830,9 @@ app.get('/api/yalidine/label-proxy', authMiddleware, (req, res) => {
 const whatsapp = require('./server/whatsapp')(app, {
   supabase, authMiddleware, getSettings, dbGetOrderRow, dbListOrderRows, rowToOrder
 });
+
+// ─── SMS via un téléphone Android (SMS Gateway for Android) ─────────────────
+const sms = require('./server/sms')(app, { authMiddleware, getSettings, dbGetOrderRow, rowToOrder });
 
 // ─── Config (état Yalidine, synchro, base de données) ───────────────────────
 app.get('/api/config', authMiddleware, async (req, res) => {

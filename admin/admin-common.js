@@ -269,6 +269,10 @@ const DEFAULT_SETTINGS_CLIENT = {
     no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
     custom: 'Bonjour {prenom}, '
   },
+  sms_templates: {
+    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS.",
+    reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS."
+  },
   parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
   calculator: {
     mini: { XL: 1, L: 2, M: 3 }, standard: { XL: 2, L: 4, M: 5 }, mega: { XL: 4, L: 8, M: 10 },

@@ -64,6 +64,9 @@
     <p class="form-hint" style="margin-bottom:.5rem;">Variables disponibles (clique pour copier) :</p>
     <div class="placeholders" id="placeholders" style="margin-bottom:1rem;"></div>
     <div class="tpl-grid" id="templates"></div>
+    <div class="section-title">Textes SMS</div>
+    <p class="form-hint" style="margin-bottom:.5rem;">Envoyés par les boutons SMS de la page Commandes, depuis ton téléphone Android. Garde-les courts : au-delà de 160 caractères sans accents (70 avec accents ou emojis), le SMS compte double.</p>
+    <div class="tpl-grid" id="smsTemplates"></div>
   </div>
 
   <!-- Colis par défaut -->
@@ -132,6 +135,10 @@ const TPL_META = [
   ['no_answer', '📞 Client injoignable'],
   ['custom', '✍️ Message libre']
 ];
+const SMS_META = [
+  ['confirm', '📱 SMS de confirmation'],
+  ['reminder', '📱 SMS de rappel']
+];
 const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut'];
 const SAMPLE_ORDER = {
   id: '3f2a9c1e-0000-0000-0000-000000000000',
@@ -155,6 +162,7 @@ function currentDraft() {
     shop_name: document.getElementById('sShop').value.trim(),
     tracking_url: document.getElementById('sTrackUrl').value.trim(),
     wa_templates: tpl,
+    sms_templates: Object.fromEntries(SMS_META.map(([k]) => [k, document.getElementById('sms-' + k).value])),
     parcel_defaults: {
       weight: parseFloat(document.getElementById('pWeight').value) || 0,
       length: parseFloat(document.getElementById('pLength').value) || 0,
@@ -173,6 +181,13 @@ function refreshPreviews() {
   TPL_META.forEach(([k]) => {
     document.getElementById('prev-' + k).textContent = fillTemplate(draft.wa_templates[k], vars);
   });
+  SMS_META.forEach(([k]) => {
+    const txt = fillTemplate(draft.sms_templates[k], vars);
+    // Caractères du SMS « simple » (GSM 7 bits) : le reste (ç, ê, emojis, arabe…) fait passer le SMS à 70 caractères
+    const unicode = /[^A-Za-z0-9 \n\r@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\[\]~|€\\]/.test(txt);
+    const parts = Math.max(1, Math.ceil(txt.length / (unicode ? 67 : 153)));
+    document.getElementById('smsprev-' + k).textContent = `${txt}\n\n— ${txt.length} caractères${unicode ? ' (accents/emojis)' : ''} · ${txt.length <= (unicode ? 70 : 160) ? 1 : parts} SMS`;
+  });
 }
 
 function fill(s) {
@@ -184,6 +199,12 @@ function fill(s) {
       <h4>${esc(label)} <button type="button" class="btn-xs btn-xs-wa" data-test="${k}">Tester sur mon WhatsApp</button></h4>
       <textarea id="tpl-${k}">${esc(s.wa_templates?.[k] ?? '')}</textarea>
       <div class="preview" id="prev-${k}"></div>
+    </div>`).join('');
+  document.getElementById('smsTemplates').innerHTML = SMS_META.map(([k, label]) => `
+    <div class="tpl-card">
+      <h4>${esc(label)}</h4>
+      <textarea id="sms-${k}">${esc(s.sms_templates?.[k] ?? '')}</textarea>
+      <div class="preview" id="smsprev-${k}"></div>
     </div>`).join('');
   const p = s.parcel_defaults || {};
   document.getElementById('pWeight').value = p.weight ?? '';
@@ -242,8 +263,9 @@ document.getElementById('btnSave').addEventListener('click', async e => {
   finally { btn.disabled = false; }
 });
 document.getElementById('btnReset').addEventListener('click', async () => {
-  if (!await confirmDialog({ title: 'Remettre les modèles par défaut ?', text: 'Les 6 modèles de messages WhatsApp seront remplacés (pense à enregistrer ensuite).', okLabel: 'Remettre' })) return;
+  if (!await confirmDialog({ title: 'Remettre les modèles par défaut ?', text: 'Les modèles de messages WhatsApp et les textes SMS seront remplacés (pense à enregistrer ensuite).', okLabel: 'Remettre' })) return;
   TPL_META.forEach(([k]) => { document.getElementById('tpl-' + k).value = defaults.wa_templates?.[k] || ''; });
+  SMS_META.forEach(([k]) => { document.getElementById('sms-' + k).value = defaults.sms_templates?.[k] || ''; });
   refreshPreviews();
 });
 document.getElementById('btnSync').addEventListener('click', async e => {
