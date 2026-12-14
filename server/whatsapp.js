@@ -28,7 +28,7 @@ const WA = {
 const GRAPH = `https://graph.facebook.com/${WA.version}`;
 const configured = () => !!(WA.token && WA.phoneId);
 const WINDOW_MS = 24 * 3600 * 1000;
-const KINDS = ['confirm', 'shipped', 'delivery', 'stopdesk', 'no_answer', 'custom'];
+const KINDS = ['confirm', 'reminder', 'shipped', 'delivery', 'stopdesk', 'no_answer', 'custom'];
 const STATUS_RANK = { sent: 1, delivered: 2, read: 3 };
 
 const DEFAULT_WA_CONFIG = {

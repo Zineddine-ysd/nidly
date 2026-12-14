@@ -406,6 +406,7 @@ const DEFAULT_SETTINGS = {
   tracking_url: '',
   wa_templates: {
     confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏",
+    reminder: "Bonjour {prenom} 👋\nPetit rappel de {boutique} : votre commande ({articles_ligne}, total {total} DA) attend encore votre confirmation.\nPouvez-vous nous répondre pour qu'on puisse l'expédier ? Merci 🙏",
     shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
     delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
     stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {total} DA.",
