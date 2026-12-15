@@ -408,3 +408,12 @@ table.data tr.total td { font-weight: 600; border-top: 1.5px solid var(--charcoa
 .wa-pill.failed { background: #FFEBEE; color: #C62828; }
 .btn-bar.wa { background: var(--wa); color: white; border-color: var(--wa); }
 .btn-bar.wa:hover:not(:disabled) { background: var(--wa2); }
+
+/* Menus déroulants de la barre de sélection (SMS, Plus) */
+.bar-menu { position: relative; }
+.bar-menu > summary { list-style: none; user-select: none; }
+.bar-menu > summary::-webkit-details-marker { display: none; }
+.bar-menu.off > summary { opacity: .35; cursor: not-allowed; pointer-events: none; }
+.bar-menu-list { position: absolute; top: calc(100% + .35rem); left: 0; z-index: 60; min-width: 210px; background: var(--charcoal); border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(44,36,32,.3); padding: .35rem; display: flex; flex-direction: column; gap: .25rem; }
+.bar-menu-list .btn-bar { width: 100%; justify-content: flex-start; background: transparent; }
+.bar-menu-list .btn-bar:hover:not(:disabled) { background: rgba(255,255,255,.14); }

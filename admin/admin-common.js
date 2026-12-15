@@ -37,14 +37,13 @@ function logout() {
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────────
+// Livraisons, Produits et Statistiques sont retirés du menu (déc. 2026, à sa demande) ;
+// les pages existent toujours : deliveries.html, products.html, stats.html.
 const NAV_LINKS = [
   ['orders.html', 'Commandes'],
   ['colis-arrives.html', 'Colis arrivés'],
   ['messages.html', 'Messages'],
-  ['deliveries.html', 'Livraisons'],
   ['preparation.html', 'Préparation'],
-  ['products.html', 'Produits'],
-  ['stats.html', 'Statistiques'],
   ['settings.html', 'Réglages'],
   ['admins.html', 'Admins']
 ];

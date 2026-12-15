@@ -187,15 +187,25 @@
     <label class="select-all-row"><input type="checkbox" id="selectAll"> <span id="selectAllLbl">Tout sélectionner</span></label>
     <span class="lbl" id="selLabel">Aucune commande sélectionnée</span>
     <button class="btn-bar sage" data-bulk="confirm" disabled>✓ Confirmer</button>
-    <button class="btn-bar wa" data-bulk="wa" disabled title="Envoie la demande de confirmation sur WhatsApp (API) aux clientes sélectionnées">💬 Confirmation WhatsApp</button>
-    <button class="btn-bar wa" data-bulk="wa_reminder" disabled title="Envoie un rappel de confirmation sur WhatsApp (API) aux clientes sélectionnées">🔔 Rappel WhatsApp</button>
-    <button class="btn-bar" data-bulk="sms_confirm" disabled title="Envoie la demande de confirmation par SMS (téléphone Android) aux clientes sélectionnées">📱 Confirmation SMS</button>
-    <button class="btn-bar" data-bulk="sms_reminder" disabled title="Envoie un rappel de confirmation par SMS (téléphone Android) aux clientes sélectionnées">📱 Rappel SMS</button>
+    <details class="bar-menu">
+      <summary class="btn-bar">📱 SMS ▾</summary>
+      <div class="bar-menu-list">
+        <button class="btn-bar" data-bulk="sms_confirm" disabled title="Envoie la demande de confirmation par SMS (téléphone Android) aux clientes sélectionnées">Confirmation</button>
+        <button class="btn-bar" data-bulk="sms_reminder" disabled title="Envoie un rappel de confirmation par SMS (téléphone Android) aux clientes sélectionnées">Rappel</button>
+      </div>
+    </details>
     <button class="btn-bar violet" data-bulk="send" disabled>🚀 Envoyer à Yalidine</button>
-    <button class="btn-bar" data-bulk="sync" disabled>🔄 Actualiser</button>
-    <button class="btn-bar" data-bulk="labels" disabled>🖨 Bordereaux</button>
-    <button class="btn-bar" data-bulk="cancel" disabled>✕ Annuler</button>
-    <button class="btn-bar" data-bulk="clear" disabled>Désélectionner</button>
+    <details class="bar-menu">
+      <summary class="btn-bar">Plus ▾</summary>
+      <div class="bar-menu-list">
+        <button class="btn-bar" data-bulk="sync" disabled>🔄 Actualiser le suivi</button>
+        <button class="btn-bar" data-bulk="labels" disabled>🖨 Bordereaux</button>
+        <button class="btn-bar" data-bulk="wa" disabled title="Envoie la demande de confirmation sur WhatsApp (API) aux clientes sélectionnées">💬 Confirmation WhatsApp (API)</button>
+        <button class="btn-bar" data-bulk="wa_reminder" disabled title="Envoie un rappel de confirmation sur WhatsApp (API) aux clientes sélectionnées">🔔 Rappel WhatsApp (API)</button>
+        <button class="btn-bar" data-bulk="cancel" disabled>✕ Annuler les commandes</button>
+      </div>
+    </details>
+    <button class="btn-bar" data-bulk="clear" disabled title="Désélectionner">✕</button>
   </div>
 
   <div id="ordersList"><div class="loading"><div class="spinner"></div> Chargement…</div></div>
@@ -524,6 +534,11 @@ function updateSelectionBar() {
     b.disabled = !counts[k] || ((k === 'send' || k === 'sync') && !yalConfigured) || ((k === 'wa' || k === 'wa_reminder') && !WA_API?.configured) || ((k === 'sms_confirm' || k === 'sms_reminder') && !SMS_API?.configured);
     const base = b.textContent.replace(/\s*\(\d+\)$/, '');
     b.textContent = counts[k] && k !== 'clear' ? `${base} (${counts[k]})` : base;
+  });
+  document.querySelectorAll('#selectionBar .bar-menu').forEach(d => {
+    const off = [...d.querySelectorAll('[data-bulk]')].every(b => b.disabled);
+    d.classList.toggle('off', off);
+    if (off) d.open = false;
   });
   const all = document.getElementById('selectAll');
   const ids = filtered.map(o => String(o.id));
@@ -1148,6 +1163,7 @@ document.getElementById('selectAll').addEventListener('change', e => {
 document.getElementById('selectionBar').addEventListener('click', e => {
   const b = e.target.closest('[data-bulk]');
   if (!b || b.disabled) return;
+  b.closest('details')?.removeAttribute('open');
   const sel = selectedOrders();
   switch (b.dataset.bulk) {
     case 'confirm': bulkStatus(sel, 'confirmed', ['pending'], 'Confirmer'); break;
