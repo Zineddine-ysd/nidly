@@ -173,7 +173,7 @@ function render() {
 
   document.getElementById('rows').innerHTML = list.map(o => {
     const res = o.result
-      ? (o.result.ok ? '<span class="res ok">✓ envoyé</span>' : `<span class="res ko" title="${esc(o.result.error)}">✕ ${esc(o.result.error)}</span>`)
+      ? (o.result.ok ? '<span class="res ok" title="Remis à l\'appli SMSGate, qui l\'envoie depuis le téléphone">✓ transmis au téléphone</span>' : `<span class="res ko" title="${esc(o.result.error)}">✕ ${esc(o.result.error)}</span>`)
       : (o.sentAt ? `<span class="res">déjà envoyé ${esc(fmtDate(o.sentAt))}</span>` : (!o.valid ? '<span class="res ko">numéro invalide</span>' : ''));
     return `<tr class="${o.checked ? '' : 'off'}">
       <td><input type="checkbox" data-k="${o.key}" ${o.checked ? 'checked' : ''} ${o.valid ? '' : 'disabled'}></td>
@@ -242,28 +242,40 @@ document.getElementById('btnSend').addEventListener('click', async e => {
   });
   if (!ok) return;
   btn.disabled = true;
-  const label = btn.textContent;
-  btn.textContent = 'Envoi en cours…';
-  try {
-    const r = await api('/api/sms/arrived-send', {
-      method: 'POST',
-      body: { items: list.map(o => ({ tracking: o.tracking, phone: o.phone, prenom: o.prenom, nom: o.nom, bureau: o.bureau, commune: o.commune, wilaya: o.wilaya, total: o.total, articles: o.articles })) }
-    });
-    const byTracking = Object.fromEntries((r.results || []).map(x => [x.tracking, x]));
-    const sentNow = [];
-    list.forEach(o => {
-      const x = byTracking[o.tracking];
-      if (!x) return;
-      o.result = x;
-      if (x.ok) { sentNow.push(o.tracking); o.sentAt = new Date().toISOString(); o.checked = false; }
-    });
-    markSent(sentNow);
-    const notSent = list.length - (r.ok || 0);
-    showToast(`📱 ${r.ok} SMS transmis au téléphone${notSent ? ` · ${notSent} non envoyé(s)` : ''}`, notSent ? 8000 : 4000);
-  } catch (err) {
-    showToast('❌ ' + err.message, 6000);
-    btn.textContent = label;
+  // Envoi par petits paquets : chaque requête reste courte (pas de délai dépassé
+  // sur l'hébergeur) et la liste se met à jour au fur et à mesure.
+  const CHUNK = 4;
+  let okCount = 0, failCount = 0, stopMsg = '';
+  for (let i = 0; i < list.length; i += CHUNK) {
+    const part = list.slice(i, i + CHUNK);
+    btn.textContent = `Envoi… ${Math.min(i + CHUNK, list.length)}/${list.length}`;
+    try {
+      const r = await api('/api/sms/arrived-send', {
+        method: 'POST',
+        body: { items: part.map(o => ({ tracking: o.tracking, phone: o.phone, prenom: o.prenom, nom: o.nom, bureau: o.bureau, commune: o.commune, wilaya: o.wilaya, total: o.total, articles: o.articles })) }
+      });
+      const byTracking = Object.fromEntries((r.results || []).map(x => [x.tracking, x]));
+      const sentNow = [];
+      part.forEach(o => {
+        const x = byTracking[o.tracking];
+        if (!x) return;
+        o.result = x;
+        if (x.ok) { okCount++; sentNow.push(o.tracking); o.sentAt = new Date().toISOString(); o.checked = false; }
+        else failCount++;
+      });
+      markSent(sentNow);
+      const fatal = (r.results || []).find(x => !x.ok && /SMS non configuré|Identifiants SMS/.test(x.error || ''));
+      if (fatal) { stopMsg = fatal.error; break; }
+    } catch (err) {
+      stopMsg = err.message || 'Erreur';
+      part.forEach(o => { o.result = { ok: false, error: stopMsg }; });
+      failCount += part.length;
+      break;
+    }
+    render();
   }
+  if (stopMsg) showToast(`❌ ${stopMsg}${okCount ? ` (${okCount} SMS partis avant l'erreur)` : ''}`, 10000);
+  else showToast(`📱 ${okCount} SMS transmis au téléphone${failCount ? ` · ${failCount} non envoyé(s)` : ''}`, failCount ? 8000 : 4000);
   render();
 });
 

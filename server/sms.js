@@ -25,7 +25,8 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 function userError(message, status = 400) { const e = new Error(message); e.status = status; e.expose = true; return e; }
 function sendError(res, err, fallback) {
   if (!err.expose) console.error(fallback, err);
-  res.status(err.status || 500).json({ error: err.expose ? err.message : fallback });
+  const msg = err.expose ? err.message : fallback;
+  res.status(err.status || 500).json({ message: msg, error: msg }); // l'admin lit « message »
 }
 
 module.exports = function registerSms(app, deps) {
