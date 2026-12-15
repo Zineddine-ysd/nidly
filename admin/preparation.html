@@ -281,6 +281,7 @@ async function computeFromSite() {
       all: o => o.status !== 'cancelled'
     };
     let excluded = 0;
+    const older = fromD ? orders.filter(o => new Date(o.createdAt) < fromD && filters[preset](o)).length : 0;
     const rows = orders.filter(o => {
       const d = new Date(o.createdAt);
       if (fromD && d < fromD) return false;
@@ -298,7 +299,8 @@ async function computeFromSite() {
         items, ca, frais: Number(o.shipping_price) || 0, par: Number(o.total_amount) || ca + (Number(o.shipping_price) || 0)
       };
     });
-    document.getElementById('siteInfo').textContent = `${rows.length} commande(s) prise(s) en compte`;
+    document.getElementById('siteInfo').textContent = `${rows.length} commande(s) prise(s) en compte` +
+      (older ? ` · ${older} plus ancienne(s) laissée(s) de côté (change la date « du » pour les inclure)` : '');
     render(rows, excluded, document.getElementById('preset').selectedOptions[0].textContent);
   } catch (err) { showToast('❌ ' + err.message); }
   finally { btn.disabled = false; btn.textContent = 'Calculer'; }
@@ -370,6 +372,11 @@ document.getElementById('btnSaveCfg').addEventListener('click', async () => {
   const s = await loadSettings();
   cfg = JSON.parse(JSON.stringify(s.calculator || DEFAULT_SETTINGS_CLIENT.calculator));
   fillCfg();
+  // Par défaut : commandes des 7 derniers jours. Sans limite, les vieilles commandes
+  // confirmées mais expédiées en dehors de l'admin (sans tracking) gonflaient le total.
+  const d = new Date(); d.setDate(d.getDate() - 6);
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if (!document.getElementById('from').value) document.getElementById('from').value = iso(d);
   computeFromSite();
 })();
 </script>
