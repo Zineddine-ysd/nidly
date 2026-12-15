@@ -878,7 +878,8 @@ async function syncYalidine(orderIds = null, btn = null) {
   const orig = btn?.textContent;
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Synchro…'; }
   try {
-    const r = await api('/api/yalidine/sync', { method: 'POST', body: orderIds ? { order_ids: orderIds } : { scope: 'active' } });
+    const ids = orderIds || allOrders.filter(o => o.yalidine_tracking && !['delivered', 'returned'].includes(yalGroup(o.yalidine_status)) && normTxt(o.yalidine_status) !== 'introuvable chez yalidine').map(o => o.id);
+    const r = await syncYalidineInChunks(ids, (n, t) => { if (btn) btn.textContent = `⏳ Synchro ${n}/${t}…`; });
     const msg = `🔄 ${r.checked} colis vérifié${r.checked > 1 ? 's' : ''} · ${r.changes.length} changement${r.changes.length > 1 ? 's' : ''} de statut${r.not_found.length ? ` · ${r.not_found.length} introuvable(s)` : ''}`;
     showToast(msg, 4500);
     await loadConfig();

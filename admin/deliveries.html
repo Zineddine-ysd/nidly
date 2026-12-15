@@ -90,7 +90,8 @@ const PAGE = 50;
 const STALE_DAYS = 3;
 let yalConfigured = false;
 
-const isFinal = o => ['delivered', 'returned'].includes(yalGroup(o.yalidine_status));
+const isNotFound = o => normTxt(o.yalidine_status) === 'introuvable chez yalidine';
+const isFinal = o => ['delivered', 'returned'].includes(yalGroup(o.yalidine_status)) || isNotFound(o);
 const lastMove = o => new Date(o.yalidine_status_date || o.createdAt || 0).getTime();
 const isStale = o => !isFinal(o) && yalGroup(o.yalidine_status) !== 'preparation' && (Date.now() - lastMove(o)) > STALE_DAYS * 86400000;
 const GROUP_TABS = [
@@ -102,6 +103,7 @@ const GROUP_TABS = [
   ['stale', `😴 Sans mouvement ${STALE_DAYS} j+`, isStale],
   ['delivered', '✅ Livrés', o => yalGroup(o.yalidine_status) === 'delivered'],
   ['returned', '↩️ Retours', o => yalGroup(o.yalidine_status) === 'returned'],
+  ['notfound', '❓ Introuvables chez Yalidine', isNotFound],
   ['all', 'Tous', () => true]
 ];
 const groupFn = id => (GROUP_TABS.find(t => t[0] === id) || GROUP_TABS[0])[2];
@@ -265,7 +267,8 @@ async function sync(scope, btn) {
   const orig = btn.textContent;
   btn.disabled = true; btn.textContent = '⏳ Synchro en cours…';
   try {
-    const r = await api('/api/yalidine/sync', { method: 'POST', body: { scope } });
+    const ids = (scope === 'all' ? parcels : parcels.filter(o => !isFinal(o))).map(o => o.id);
+    const r = await syncYalidineInChunks(ids, (n, t) => { btn.textContent = `⏳ Synchro ${n}/${t}…`; });
     document.getElementById('syncDesc').textContent =
       `${r.checked} colis vérifiés en ${Math.round((r.duration_ms || 0) / 100) / 10}s · ${r.updated} mis à jour · ${r.changes.length} changement(s) de statut${r.not_found.length ? ` · ${r.not_found.length} introuvable(s) chez Yalidine` : ''}`;
     const lines = [

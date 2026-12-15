@@ -196,6 +196,21 @@ function confirmDialog({ title = 'Confirmer ?', text = '', okLabel = 'Confirmer'
   });
 }
 
+// ── Synchro Yalidine par petits paquets ──────────────────────────────────────
+// Un seul gros appel pouvait dépasser le temps limite de l'hébergeur : la synchro
+// échouait et les colis gardaient un vieux statut. On envoie 40 colis à la fois.
+async function syncYalidineInChunks(orderIds, onProgress) {
+  const ids = [...new Set((orderIds || []).map(String))];
+  const total = { checked: 0, updated: 0, changes: [], not_found: [], errors: [], duration_ms: 0 };
+  for (let i = 0; i < ids.length; i += 40) {
+    onProgress?.(Math.min(i + 40, ids.length), ids.length);
+    const r = await api('/api/yalidine/sync', { method: 'POST', body: { order_ids: ids.slice(i, i + 40) } });
+    total.checked += r.checked || 0; total.updated += r.updated || 0; total.duration_ms += r.duration_ms || 0;
+    total.changes.push(...(r.changes || [])); total.not_found.push(...(r.not_found || [])); total.errors.push(...(r.errors || []));
+  }
+  return total;
+}
+
 // ── Statuts ───────────────────────────────────────────────────────────────────
 const STATUS_META = {
   pending:   { label: 'En attente', color: '#FFB74D' },
@@ -219,7 +234,7 @@ const YAL_GROUPS = {
 };
 function yalGroup(status) {
   const s = normTxt(status);
-  if (!s) return 'unknown';
+  if (!s || s === 'introuvable chez yalidine') return 'unknown';
   if (s === 'livre') return 'delivered';
   if (s.startsWith('retour') || s.includes('echec livraison') || s.includes('echange echoue')) return 'returned';
   if (['en preparation', 'pas encore expedie', 'pas encore ramasse', 'pret a expedier', 'a verifier'].includes(s)) return 'preparation';

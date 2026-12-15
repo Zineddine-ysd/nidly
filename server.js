@@ -376,9 +376,12 @@ async function getCenter(centerId) {
 
 // ─── Statuts Yalidine ────────────────────────────────────────────────────────
 // Groupes : preparation | transit | delivery | problem | delivered | returned
+// Statut posé par la synchro quand Yalidine ne trouve plus le colis (supprimé chez eux) :
+// sans ça, le colis gardait pour toujours son ancien statut (« En préparation »…).
+const YAL_NOT_FOUND = 'Introuvable chez Yalidine';
 function yalStatusGroup(status) {
   const s = normTxt(status);
-  if (!s) return 'unknown';
+  if (!s || s === normTxt(YAL_NOT_FOUND)) return 'unknown';
   if (s === 'livre') return 'delivered';
   if (s.startsWith('retour') || s.includes('echec livraison') || s.includes('echange echoue')) return 'returned';
   if (['en preparation', 'pas encore expedie', 'pas encore ramasse', 'pret a expedier', 'a verifier'].includes(s)) return 'preparation';
@@ -388,7 +391,7 @@ function yalStatusGroup(status) {
 }
 function isFinalYalStatus(status) {
   const s = normTxt(status);
-  return s === 'livre' || s === 'retourne au vendeur' || s === 'echange echoue';
+  return s === 'livre' || s === 'retourne au vendeur' || s === 'echange echoue' || s === normTxt(YAL_NOT_FOUND);
 }
 function mapToOrderStatus(yalStatus, current) {
   const g = yalStatusGroup(yalStatus);
@@ -1086,14 +1089,27 @@ async function syncOrderRows(rows) {
 
   const parcels = await fetchParcelsByTrackings(tracked.map(r => r.yalidine_tracking));
   const toUpdate = [];
+  const notFoundRows = [];
   for (const row of tracked) {
     const parcel = parcels.get(String(row.yalidine_tracking));
-    if (!parcel) { result.not_found.push({ order_id: row.id, tracking: row.yalidine_tracking }); continue; }
+    if (!parcel) {
+      result.not_found.push({ order_id: row.id, tracking: row.yalidine_tracking });
+      if (row.yalidine_status !== YAL_NOT_FOUND) notFoundRows.push(row);
+      continue;
+    }
     const prevDate = isPlainObject(row.yalidine_data) ? row.yalidine_data.date_last_status : undefined;
     const statusChanged = (parcel.last_status || null) !== (row.yalidine_status || null);
     const dateChanged = prevDate !== undefined && String(prevDate || '') !== String(parcel.date_last_status || '');
     const orderStatusChanged = mapToOrderStatus(parcel.last_status, row.status) !== row.status;
     if (statusChanged || dateChanged || orderStatusChanged || !row.yalidine_data) toUpdate.push({ row, parcel });
+  }
+
+  for (const row of notFoundRows) {
+    try {
+      await dbUpdateOrderRow(row.id, { yalidine_status: YAL_NOT_FOUND, yalidine_synced_at: nowIso() });
+      result.updated++;
+      result.changes.push({ order_id: row.id, name: row.customer_name, tracking: row.yalidine_tracking, from: row.yalidine_status || null, to: YAL_NOT_FOUND, status: row.status, reason: null });
+    } catch (e) { result.errors.push(`${row.yalidine_tracking} : ${e.message}`); }
   }
 
   let histories = new Map();
