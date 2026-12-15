@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Colis arrivés — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.drop { border: 2px dashed var(--border); border-radius: var(--radius); background: var(--white); padding: 1.6rem 1rem; text-align: center; color: var(--bark); cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--terracotta); background: #FBF8F4; }
+.drop b { color: var(--charcoal); }
+.drop small { display: block; margin-top: .3rem; font-size: .78rem; }
+.sms-preview { white-space: pre-wrap; background: #F6F2EC; border-radius: var(--radius-sm); padding: .7rem .9rem; font-size: .85rem; line-height: 1.5; }
+.sms-meta { font-size: .75rem; color: var(--bark); margin-top: .35rem; }
+.toolbar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: 1rem 0 .6rem; }
+.toolbar .spacer { flex: 1; }
+.toolbar label { font-size: .82rem; color: var(--bark); display: flex; gap: .35rem; align-items: center; cursor: pointer; }
+table.data td.st { white-space: nowrap; }
+.pill { display: inline-block; font-size: .7rem; padding: .15rem .5rem; border-radius: 999px; background: var(--cream2); color: var(--bark); white-space: nowrap; }
+.pill.wait { background: #FFF3E0; color: #BF360C; }
+.pill.done { background: #E8F5E9; color: #2E7D32; }
+.res { font-size: .75rem; white-space: nowrap; }
+.res.ok { color: #2E7D32; }
+.res.ko { color: #C62828; }
+tr.off td { opacity: .55; }
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+
+<div class="container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Colis arrivés au bureau</h1>
+      <div class="page-sub">Dépose le fichier exporté de Yalidine, coche les clients et envoie-leur le SMS « colis arrivé » depuis ton téléphone.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label class="drop" id="drop" for="file">
+      <b>📄 Choisir le fichier Excel de Yalidine</b>
+      <small>ou le glisser ici (.xlsx exporté depuis la liste des colis)</small>
+    </label>
+    <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <div id="fileInfo" class="form-hint" style="margin-top:.6rem;"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Le SMS envoyé</h2>
+    <div class="panel-sub">Le texte se modifie dans <a href="settings.html#sms">Réglages › Textes SMS</a>. Variables possibles : {bureau}, {prenom}, {nom}, {tracking}, {total}, {commune}, {wilaya}, {boutique}.</div>
+    <div class="sms-preview" id="preview">—</div>
+    <div class="sms-meta" id="previewMeta"></div>
+  </div>
+
+  <div id="listWrap" hidden>
+    <div class="toolbar">
+      <label><input type="checkbox" id="onlyWaiting" checked> Seulement « En attente du client »</label>
+      <span class="orders-count" id="count"></span>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" id="btnAll" type="button">Tout cocher</button>
+      <button class="btn btn-ghost btn-sm" id="btnNone" type="button">Tout décocher</button>
+      <button class="btn btn-primary" id="btnSend" type="button" disabled>📦 Colis arrivé : envoyer le SMS</button>
+    </div>
+    <div class="panel table-wrap" style="padding:.4rem .6rem;">
+      <table class="data">
+        <thead><tr><th></th><th>Client</th><th>Téléphone</th><th>Bureau</th><th>Statut Yalidine</th><th class="num">À payer</th><th>SMS</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script src="xlsx-lite.js"></script>
+<script>
+renderNav('colis-arrives.html');
+
+const SENT_KEY = 'nidly_arrived_sent'; // tracking → date d'envoi (pour ne pas envoyer deux fois)
+const WAITING = 'en attente du client';
+let rows = [];          // lignes lues dans le fichier
+let SMS_CFG = null;
+
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const sentMap = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '{}') || {}; } catch { return {}; } };
+function markSent(trackings) {
+  const m = sentMap(), now = new Date().toISOString();
+  trackings.forEach(t => { if (t) m[t] = now; });
+  // garde seulement les 60 derniers jours
+  const limit = Date.now() - 60 * 86400000;
+  for (const [k, v] of Object.entries(m)) if (new Date(v).getTime() < limit) delete m[k];
+  try { localStorage.setItem(SENT_KEY, JSON.stringify(m)); } catch { /* ignore */ }
+}
+function phoneOf(v) {
+  let d = String(v ?? '').replace(/\D/g, '');
+  if (d.length === 9 && /^[567]/.test(d)) d = '0' + d; // numéro lu comme nombre (zéro perdu)
+  return d;
+}
+const fmtAmount = v => { const n = Math.round(Number(v) || 0); return n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''; };
+
+// Colonnes du fichier Yalidine (repérées par leur titre)
+const COLS = {
+  tracking: ['tracking'], statut: ['dernier statut'], prenom: ['prenom'], nom: ['nom'],
+  phone: ['telephone'], bureau: ['adresse'], commune: ['commune'], wilaya: ['wilaya destination'],
+  articles: ['designation'], total: ['prix a ramasser', 'prix']
+};
+
+function parseRows(table) {
+  const hIdx = table.findIndex(r => r.some(c => norm(c) === 'tracking'));
+  if (hIdx < 0) throw new Error('Colonne « tracking » introuvable : est-ce bien l\'export Yalidine ?');
+  const head = table[hIdx].map(norm);
+  const idx = {};
+  for (const [k, names] of Object.entries(COLS)) idx[k] = names.map(n => head.indexOf(n)).find(i => i >= 0) ?? -1;
+  for (const k of ['phone', 'bureau']) if (idx[k] < 0) throw new Error(`Colonne « ${COLS[k][0]} » introuvable dans le fichier`);
+  const sent = sentMap();
+  return table.slice(hIdx + 1)
+    .filter(r => r.some(c => c !== null && c !== ''))
+    .map((r, i) => {
+      const get = k => idx[k] >= 0 ? String(r[idx[k]] ?? '').trim() : '';
+      const o = {
+        key: i, tracking: get('tracking'), statut: get('statut'), prenom: get('prenom'), nom: get('nom'),
+        phone: phoneOf(get('phone')), bureau: get('bureau'), commune: get('commune'), wilaya: get('wilaya'),
+        articles: get('articles'), total: idx.total >= 0 ? r[idx.total] : ''
+      };
+      o.waiting = norm(o.statut) === WAITING;
+      o.sentAt = o.tracking ? sent[o.tracking] || null : null;
+      o.valid = !!toWaNumber(o.phone);
+      o.checked = o.waiting && !o.sentAt && o.valid;
+      o.result = null;
+      return o;
+    });
+}
+
+function smsVars(o) {
+  const client = [o.prenom, o.nom].filter(Boolean).join(' ');
+  return {
+    prenom: o.prenom, nom: o.nom, client, boutique: SETTINGS?.shop_name || 'Nidly',
+    bureau: o.bureau, commune: o.commune, wilaya: o.wilaya, tracking: o.tracking,
+    total: fmtAmount(o.total), articles_ligne: o.articles
+  };
+}
+function template() {
+  return SETTINGS?.sms_templates?.arrived ?? DEFAULT_SETTINGS_CLIENT.sms_templates.arrived;
+}
+function smsCount(txt) {
+  const unicode = /[^A-Za-z0-9 \n\r@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\[\]~|€\\]/.test(txt);
+  const n = txt.length <= (unicode ? 70 : 160) ? 1 : Math.ceil(txt.length / (unicode ? 67 : 153));
+  return `${txt.length} caractères${unicode ? ' (accents)' : ''} · ${n} SMS par client`;
+}
+
+function visible() {
+  const only = document.getElementById('onlyWaiting').checked;
+  return rows.filter(o => !only || o.waiting);
+}
+
+function render() {
+  const list = visible();
+  const sample = list.find(o => o.checked) || list[0] || { bureau: 'Agence de Béjaïa (Edimco) [Yalidine]', prenom: 'Amina', nom: 'Benali', tracking: 'yal-ABC123', total: 3600 };
+  const txt = fillTemplate(template(), smsVars(sample));
+  document.getElementById('preview').textContent = txt || '(texte vide : remplis-le dans Réglages › Textes SMS)';
+  document.getElementById('previewMeta').textContent = txt ? smsCount(txt) + (rows.length ? ` · exemple pour ${[sample.prenom, sample.nom].filter(Boolean).join(' ')}` : '') : '';
+
+  document.getElementById('listWrap').hidden = !rows.length;
+  if (!rows.length) return;
+  const sel = rows.filter(o => o.checked);
+  document.getElementById('count').textContent = `${sel.length} coché${sel.length > 1 ? 's' : ''} sur ${list.length}`;
+  const btn = document.getElementById('btnSend');
+  btn.disabled = !sel.length || !SMS_CFG?.configured;
+  btn.textContent = `📦 Colis arrivé : envoyer ${sel.length || ''} SMS`.replace('  ', ' ');
+  btn.title = SMS_CFG?.configured ? '' : 'SMS non configuré (SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD dans Render)';
+
+  document.getElementById('rows').innerHTML = list.map(o => {
+    const res = o.result
+      ? (o.result.ok ? '<span class="res ok">✓ envoyé</span>' : `<span class="res ko" title="${esc(o.result.error)}">✕ ${esc(o.result.error)}</span>`)
+      : (o.sentAt ? `<span class="res">déjà envoyé ${esc(fmtDate(o.sentAt))}</span>` : (!o.valid ? '<span class="res ko">numéro invalide</span>' : ''));
+    return `<tr class="${o.checked ? '' : 'off'}">
+      <td><input type="checkbox" data-k="${o.key}" ${o.checked ? 'checked' : ''} ${o.valid ? '' : 'disabled'}></td>
+      <td><b>${esc([o.prenom, o.nom].filter(Boolean).join(' ') || '—')}</b><br><small style="color:var(--bark)">${esc(o.tracking)}</small></td>
+      <td>${esc(o.phone)}</td>
+      <td>${esc(o.bureau)}<br><small style="color:var(--bark)">${esc([o.commune, o.wilaya].filter(Boolean).join(', '))}</small></td>
+      <td class="st"><span class="pill ${o.waiting ? 'wait' : (norm(o.statut) === 'livre' ? 'done' : '')}">${esc(o.statut || '—')}</span></td>
+      <td class="num">${o.total ? esc(fmtAmount(o.total)) + ' DA' : '—'}</td>
+      <td>${res}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadFile(file) {
+  const info = document.getElementById('fileInfo');
+  if (!file) return;
+  if (!/\.xlsx$/i.test(file.name)) { showToast('Choisis un fichier .xlsx'); return; }
+  info.textContent = 'Lecture…';
+  try {
+    const table = await readXlsxRows(await file.arrayBuffer());
+    rows = parseRows(table);
+    const waiting = rows.filter(o => o.waiting).length;
+    const already = rows.filter(o => o.waiting && o.sentAt).length;
+    info.textContent = `${file.name} : ${rows.length} colis, dont ${waiting} en attente du client${already ? ` (${already} ont déjà reçu le SMS, décochés)` : ''}.`;
+  } catch (e) {
+    rows = [];
+    info.textContent = '';
+    showToast('❌ ' + (e.message || 'Fichier illisible'), 6000);
+  }
+  render();
+}
+
+document.getElementById('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+const drop = document.getElementById('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+document.getElementById('onlyWaiting').addEventListener('change', () => {
+  if (document.getElementById('onlyWaiting').checked) rows.forEach(o => { if (!o.waiting) o.checked = false; });
+  render();
+});
+document.getElementById('rows').addEventListener('change', e => {
+  const k = e.target.dataset.k;
+  if (k === undefined) return;
+  const o = rows.find(r => String(r.key) === k);
+  if (o) o.checked = e.target.checked;
+  render();
+});
+document.getElementById('btnAll').addEventListener('click', () => { visible().forEach(o => { if (o.valid) o.checked = true; }); render(); });
+document.getElementById('btnNone').addEventListener('click', () => { rows.forEach(o => { o.checked = false; }); render(); });
+
+document.getElementById('btnSend').addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  const list = rows.filter(o => o.checked && o.valid);
+  if (!list.length) return;
+  const again = list.filter(o => o.sentAt).length;
+  const notWaiting = list.filter(o => !o.waiting).length;
+  const sample = fillTemplate(template(), smsVars(list[0]));
+  const ok = await confirmDialog({
+    title: `Envoyer le SMS « colis arrivé » à ${list.length} client${list.length > 1 ? 's' : ''} ?`,
+    text: `Les SMS partent de ton téléphone Android, un par client. Exemple pour ${[list[0].prenom, list[0].nom].filter(Boolean).join(' ')} :\n\n${sample}` +
+      (again ? `\n\n⚠️ ${again} ${again > 1 ? 'ont' : 'a'} déjà reçu ce SMS.` : '') +
+      (notWaiting ? `\n\n⚠️ ${notWaiting} colis ne ${notWaiting > 1 ? 'sont' : 'est'} pas « En attente du client ».` : ''),
+    okLabel: `Envoyer ${list.length} SMS`
+  });
+  if (!ok) return;
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'Envoi en cours…';
+  try {
+    const r = await api('/api/sms/arrived-send', {
+      method: 'POST',
+      body: { items: list.map(o => ({ tracking: o.tracking, phone: o.phone, prenom: o.prenom, nom: o.nom, bureau: o.bureau, commune: o.commune, wilaya: o.wilaya, total: o.total, articles: o.articles })) }
+    });
+    const byTracking = Object.fromEntries((r.results || []).map(x => [x.tracking, x]));
+    const sentNow = [];
+    list.forEach(o => {
+      const x = byTracking[o.tracking];
+      if (!x) return;
+      o.result = x;
+      if (x.ok) { sentNow.push(o.tracking); o.sentAt = new Date().toISOString(); o.checked = false; }
+    });
+    markSent(sentNow);
+    const notSent = list.length - (r.ok || 0);
+    showToast(`📱 ${r.ok} SMS transmis au téléphone${notSent ? ` · ${notSent} non envoyé(s)` : ''}`, notSent ? 8000 : 4000);
+  } catch (err) {
+    showToast('❌ ' + err.message, 6000);
+    btn.textContent = label;
+  }
+  render();
+});
+
+(async function init() {
+  await loadSettings();
+  try { SMS_CFG = await api('/api/sms/config'); } catch { SMS_CFG = { configured: false }; }
+  if (!SMS_CFG.configured) document.getElementById('fileInfo').textContent = '⚠️ SMS non configuré : ajoute SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD dans Render.';
+  render();
+})();
+</script>
+</body>
+</html>

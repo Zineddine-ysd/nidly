@@ -39,6 +39,7 @@ function logout() {
 // ── Navigation ────────────────────────────────────────────────────────────────
 const NAV_LINKS = [
   ['orders.html', 'Commandes'],
+  ['colis-arrives.html', 'Colis arrivés'],
   ['messages.html', 'Messages'],
   ['deliveries.html', 'Livraisons'],
   ['preparation.html', 'Préparation'],
@@ -271,7 +272,8 @@ const DEFAULT_SETTINGS_CLIENT = {
   },
   sms_templates: {
     confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS.",
-    reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS."
+    reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS.",
+    arrived: "Bonjour, j'espère que vous allez bien. Votre commande des boîtes de rangement est arrivée au niveau du bureau : {bureau}."
   },
   parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
   calculator: {

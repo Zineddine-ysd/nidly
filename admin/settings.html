@@ -64,8 +64,8 @@
     <p class="form-hint" style="margin-bottom:.5rem;">Variables disponibles (clique pour copier) :</p>
     <div class="placeholders" id="placeholders" style="margin-bottom:1rem;"></div>
     <div class="tpl-grid" id="templates"></div>
-    <div class="section-title">Textes SMS</div>
-    <p class="form-hint" style="margin-bottom:.5rem;">Envoyés par les boutons SMS de la page Commandes, depuis ton téléphone Android. Garde-les courts : au-delà de 160 caractères sans accents (70 avec accents ou emojis), le SMS compte double.</p>
+    <div class="section-title" id="sms">Textes SMS</div>
+    <p class="form-hint" style="margin-bottom:.5rem;">Envoyés par les boutons SMS des pages Commandes et Colis arrivés, depuis ton téléphone Android. Garde-les courts : au-delà de 160 caractères sans accents (70 avec accents ou emojis), le SMS compte double.</p>
     <div class="tpl-grid" id="smsTemplates"></div>
   </div>
 
@@ -137,7 +137,8 @@ const TPL_META = [
 ];
 const SMS_META = [
   ['confirm', '📱 SMS de confirmation'],
-  ['reminder', '📱 SMS de rappel']
+  ['reminder', '📱 SMS de rappel'],
+  ['arrived', '📦 SMS colis arrivé (page Colis arrivés)']
 ];
 const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'articles_ligne', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut'];
 const SAMPLE_ORDER = {

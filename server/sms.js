@@ -18,6 +18,8 @@ const SMS = {
 };
 const configured = () => !!(SMS.user && SMS.password);
 const SMS_KINDS = ['confirm', 'reminder'];
+const str = (v, max = 150) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const fmtAmount = (v) => { const n = Math.round(Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0); return n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : ''; };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function userError(message, status = 400) { const e = new Error(message); e.status = status; e.expose = true; return e; }
@@ -80,6 +82,43 @@ module.exports = function registerSms(app, deps) {
         } catch (err) {
           results.push({ id, ok: false, error: err.expose ? err.message : 'Erreur serveur' });
           if (err.status === 503) break; // identifiants faux : inutile de continuer
+        }
+        await sleep(300);
+      }
+      res.json({ ok: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length, results });
+    } catch (err) { sendError(res, err, 'Envoi SMS impossible'); }
+  });
+
+  // POST /api/sms/arrived-send — « Colis arrivé au bureau » à partir du fichier
+  // exporté de Yalidine (page Colis arrivés). Les lignes viennent du fichier, pas de la base.
+  app.post('/api/sms/arrived-send', authMiddleware, async (req, res) => {
+    try {
+      if (!configured()) throw userError('SMS non configuré : ajoute SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD', 503);
+      const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, 200);
+      if (!items.length) throw userError('Aucun client');
+      const settings = await getSettings();
+      const tpl = settings.sms_templates?.arrived || '';
+      if (!tpl.trim()) throw userError('Le texte SMS « colis arrivé » est vide (Réglages > Textes SMS)');
+      const results = [];
+      for (const it of items) {
+        const tracking = str(it?.tracking, 40);
+        try {
+          const wa = toWaId(it?.phone);
+          if (!wa) throw userError('Numéro invalide');
+          const prenom = str(it.prenom, 60), nom = str(it.nom, 60);
+          const vars = {
+            prenom, nom, client: [prenom, nom].filter(Boolean).join(' '),
+            boutique: settings.shop_name || 'Nidly',
+            bureau: str(it.bureau), commune: str(it.commune, 80), wilaya: str(it.wilaya, 80),
+            tracking, total: fmtAmount(it.total), articles_ligne: str(it.articles, 200)
+          };
+          const text = fillTemplate(tpl, vars);
+          if (!text) throw userError('Texte vide');
+          const r = await sendSms('+' + wa, text.slice(0, 640));
+          results.push({ tracking, ok: true, sms_id: r.id || null });
+        } catch (err) {
+          results.push({ tracking, ok: false, error: err.expose ? err.message : 'Erreur serveur' });
+          if (err.status === 503) break;
         }
         await sleep(300);
       }
