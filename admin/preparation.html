@@ -268,8 +268,22 @@ async function computeFromSite() {
   const btn = document.getElementById('btnCompute');
   btn.disabled = true; btn.textContent = '⏳ Calcul…';
   try {
-    const orders = await api('/api/orders?limit=3000');
+    let orders = await api('/api/orders?limit=3000');
     const preset = document.getElementById('preset').value;
+    // Les colis « En préparation » peuvent avoir un statut périmé (colis déjà partis,
+    // ou supprimés chez Yalidine) : on relit leur statut chez Yalidine avant de compter.
+    let syncNote = '';
+    if (['todo', 'yalprep'].includes(preset)) {
+      const stale = orders.filter(o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'preparation').map(o => o.id);
+      if (stale.length) {
+        try {
+          const r = await syncYalidineInChunks(stale, (n, t) => { btn.textContent = `⏳ Statuts Yalidine ${n}/${t}…`; });
+          if (r.changes.length) orders = await api('/api/orders?limit=3000');
+          syncNote = ` · ${r.changes.length} statut(s) Yalidine mis à jour`;
+        } catch (e) { syncNote = ` · statuts Yalidine non mis à jour (${e.message})`; }
+        btn.textContent = '⏳ Calcul…';
+      }
+    }
     const from = document.getElementById('from').value, to = document.getElementById('to').value;
     const fromD = from ? new Date(from + 'T00:00:00') : null, toD = to ? new Date(to + 'T23:59:59') : null;
     const yprep = o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'preparation';
@@ -298,7 +312,7 @@ async function computeFromSite() {
         items, ca, frais: Number(o.shipping_price) || 0, par: Number(o.total_amount) || ca + (Number(o.shipping_price) || 0)
       };
     });
-    document.getElementById('siteInfo').textContent = `${rows.length} commande(s) prise(s) en compte`;
+    document.getElementById('siteInfo').textContent = `${rows.length} commande(s) prise(s) en compte${syncNote}`;
     render(rows, excluded, document.getElementById('preset').selectedOptions[0].textContent);
   } catch (err) { showToast('❌ ' + err.message); }
   finally { btn.disabled = false; btn.textContent = 'Calculer'; }
