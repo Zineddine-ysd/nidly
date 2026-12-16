@@ -1646,7 +1646,10 @@ app.post('/api/orders', async (req, res) => {
       notes: strOrNull(b.notes, 1000),
       payment_method: normPaymentMethod(b.payment_method)
     });
-    res.status(201).json(rowToOrder(row));
+    const order = rowToOrder(row);
+    // Notification push sur les appareils de l'admin (commandes BaridiMob seulement)
+    if (order.payment_method === 'baridimob') await push.notifyBaridiOrder(order);
+    res.status(201).json(order);
   } catch (err) {
     console.error('Erreur création commande:', err);
     res.status(500).json({ message: 'Erreur lors de la création de la commande' });
@@ -1902,6 +1905,9 @@ const whatsapp = require('./server/whatsapp')(app, {
 
 // ─── SMS via un téléphone Android (SMS Gateway for Android) ─────────────────
 const sms = require('./server/sms')(app, { authMiddleware, getSettings, dbGetOrderRow, rowToOrder });
+
+// ─── Notifications push (nouvelles commandes BaridiMob) ──────────────────────
+const push = require('./server/push')(app, { supabase, authMiddleware });
 
 // ─── Config (état Yalidine, synchro, base de données) ───────────────────────
 app.get('/api/config', authMiddleware, async (req, res) => {

@@ -38,6 +38,18 @@
     </div>
   </div>
 
+  <!-- Notifications BaridiMob -->
+  <div class="panel" id="notifs">
+    <h2>🔔 Notifications BaridiMob</h2>
+    <p class="panel-sub">Une notification sur ton téléphone à chaque nouvelle commande BaridiMob, comme Shopify, sans appli. Ouvre cette page sur l'appareil à prévenir et appuie sur « Activer ». Sur Android, ça marche même Chrome fermé (sauf si tu forces l'arrêt de Chrome). Sur ordinateur, Chrome doit rester lancé en arrière-plan.</p>
+    <div id="pushState" class="form-hint" style="margin-bottom:.6rem;">Vérification…</div>
+    <div class="dialog-btns" style="justify-content:flex-start;flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm" id="btnPushOn" type="button">🔔 Activer sur cet appareil</button>
+      <button class="btn btn-ghost btn-sm" id="btnPushTest" type="button">Envoyer un test</button>
+      <button class="btn btn-ghost btn-sm" id="btnPushOff" type="button">Désactiver sur cet appareil</button>
+    </div>
+  </div>
+
   <!-- WhatsApp -->
   <div class="panel">
     <h2>💬 WhatsApp</h2>
@@ -259,6 +271,74 @@ document.getElementById('templates').addEventListener('click', e => {
 });
 document.getElementById('placeholders').innerHTML = PLACEHOLDERS.map(p => `<code data-ph="${p}">{${p}}</code>`).join('');
 document.getElementById('placeholders').addEventListener('click', e => { const c = e.target.closest('[data-ph]'); if (c) copyText(`{${c.dataset.ph}}`); });
+
+// ── Notifications push (commandes BaridiMob) ─────────────────────────────────
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64uToBytes(s) {
+  const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(b, c => c.charCodeAt(0));
+}
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Appareil';
+  return `${os} · ${new Date().toLocaleDateString('fr-FR')}`;
+}
+async function currentPushSub() {
+  if (!pushSupported) return null;
+  const reg = await navigator.serviceWorker.getRegistration('sw.js');
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function renderPushState() {
+  const el = document.getElementById('pushState');
+  if (!pushSupported) {
+    el.textContent = /iPhone|iPad/i.test(navigator.userAgent)
+      ? '⚠️ Sur iPhone : ajoute d\'abord cette page à l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil), puis ouvre-la depuis l\'icône.'
+      : '⚠️ Ce navigateur ne gère pas les notifications. Utilise Chrome.';
+    ['btnPushOn', 'btnPushOff'].forEach(id => { document.getElementById(id).disabled = true; });
+    return;
+  }
+  try {
+    const [cfg, sub] = await Promise.all([api('/api/push/config'), currentPushSub()]);
+    const here = sub && cfg.devices.some(d => d.endpoint === sub.endpoint);
+    const perm = Notification.permission === 'denied' ? ' ⚠️ Les notifications sont bloquées pour ce site dans Chrome (cadenas à gauche de l\'adresse → Notifications → Autoriser).' : '';
+    el.textContent = `${here ? '✅ Activées sur cet appareil.' : 'Pas encore activées sur cet appareil.'} ${cfg.devices.length} appareil(s) au total${cfg.devices.length ? ' : ' + cfg.devices.map(d => d.label).join(', ') : ''}.${perm}`;
+    document.getElementById('btnPushOn').style.display = here ? 'none' : '';
+    document.getElementById('btnPushOff').style.display = here ? '' : 'none';
+    document.getElementById('btnPushTest').disabled = !cfg.devices.length;
+  } catch (err) { el.textContent = '❌ ' + err.message; }
+}
+document.getElementById('btnPushOn').addEventListener('click', async e => {
+  const b = e.currentTarget; b.disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error('Notifications refusées. Autorise-les pour ce site dans Chrome, puis réessaie.');
+    const { publicKey } = await api('/api/push/config');
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(publicKey) });
+    await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON(), label: deviceLabel() } });
+    showToast('🔔 Notifications activées — envoie un test pour vérifier', 4000);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { b.disabled = false; renderPushState(); }
+});
+document.getElementById('btnPushOff').addEventListener('click', async () => {
+  try {
+    const sub = await currentPushSub();
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }); await sub.unsubscribe(); }
+    showToast('🔕 Notifications désactivées sur cet appareil');
+  } catch (err) { showToast('❌ ' + err.message); }
+  renderPushState();
+});
+document.getElementById('btnPushTest').addEventListener('click', async e => {
+  const b = e.currentTarget; b.disabled = true;
+  try {
+    const r = await api('/api/push/test', { method: 'POST', body: {} });
+    showToast(r.failed ? `⚠️ ${r.sent} envoyée(s), ${r.failed} refusée(s)` : `✅ Test envoyé à ${r.sent} appareil(s)`, 4500);
+  } catch (err) { showToast('❌ ' + err.message, 4500); }
+  finally { b.disabled = false; renderPushState(); }
+});
+renderPushState();
 
 document.getElementById('btnSave').addEventListener('click', async e => {
   const btn = e.currentTarget;
