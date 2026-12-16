@@ -60,6 +60,13 @@
         <span class="form-hint">Si tu mets un lien avec <code>{tracking}</code>, il sera ajouté au message « Colis expédié » via <code>{lien_suivi}</code>. Laisse vide si tu ne veux pas de lien.</span>
       </div>
     </div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>💳 Infos pour payer avec BaridiMob</label>
+        <textarea id="sBaridi" rows="2" style="min-height:60px;" placeholder="Pour payer avec BaridiMob : RIP … au nom de …"></textarea>
+        <span class="form-hint">Ajouté avec <code>{infos_baridimob}</code>, seulement pour les clients qui ont coché « Je souhaite payer avec BaridiMob ». Vide = rien n'est ajouté. (Les aperçus ci-dessous montrent une commande BaridiMob.)</span>
+      </div>
+    </div>
     <div class="section-title">Modèles de messages</div>
     <p class="form-hint" style="margin-bottom:.5rem;">Variables disponibles (clique pour copier) :</p>
     <div class="placeholders" id="placeholders" style="margin-bottom:1rem;"></div>
@@ -140,13 +147,13 @@ const SMS_META = [
   ['reminder', '📱 SMS de rappel'],
   ['arrived', '📦 SMS colis arrivé (page Colis arrivés)']
 ];
-const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'articles_ligne', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut'];
+const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'articles_ligne', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut', 'paiement', 'infos_baridimob'];
 const SAMPLE_ORDER = {
   id: '3f2a9c1e-0000-0000-0000-000000000000',
   customer: { name: 'Amina Benali', phone: '0550123456', address: 'Bureau Alger Centre' },
   items: [{ name: 'Lot Standard', qty: 1, price: 3600 }, { name: 'Lot Mini', qty: 2, price: 2200 }],
   shipping_type: 'desk', stopdesk_name: 'Alger Centre', wilaya_name: 'Alger', commune_name: 'Alger Centre',
-  shipping_price: 400, total_amount: 8400, yalidine_tracking: 'yal-ABC123', yalidine_status: 'Sorti en livraison', status: 'shipped', createdAt: new Date().toISOString()
+  shipping_price: 400, total_amount: 8400, yalidine_tracking: 'yal-ABC123', yalidine_status: 'Sorti en livraison', status: 'shipped', payment_method: 'baridimob', createdAt: new Date().toISOString()
 };
 let defaults = DEFAULT_SETTINGS_CLIENT;
 
@@ -162,6 +169,7 @@ function currentDraft() {
     admin_whatsapp: document.getElementById('sWa').value.replace(/\D/g, ''),
     shop_name: document.getElementById('sShop').value.trim(),
     tracking_url: document.getElementById('sTrackUrl').value.trim(),
+    baridimob_info: document.getElementById('sBaridi').value.trim(),
     wa_templates: tpl,
     sms_templates: Object.fromEntries(SMS_META.map(([k]) => [k, document.getElementById('sms-' + k).value])),
     parcel_defaults: {
@@ -195,6 +203,7 @@ function fill(s) {
   document.getElementById('sWa').value = s.admin_whatsapp || '';
   document.getElementById('sShop').value = s.shop_name || '';
   document.getElementById('sTrackUrl').value = s.tracking_url || '';
+  document.getElementById('sBaridi').value = s.baridimob_info || '';
   document.getElementById('templates').innerHTML = TPL_META.map(([k, label]) => `
     <div class="tpl-card">
       <h4>${esc(label)} <button type="button" class="btn-xs btn-xs-wa" data-test="${k}">Tester sur mon WhatsApp</button></h4>
@@ -240,7 +249,7 @@ function renderYalInfo() {
   document.getElementById('copyWebhook').onclick = (e) => copyText(webhook, e.currentTarget);
 }
 
-document.addEventListener('input', e => { if (e.target.closest('.tpl-card') || e.target.id === 'sShop' || e.target.id === 'sTrackUrl') refreshPreviews(); });
+document.addEventListener('input', e => { if (e.target.closest('.tpl-card') || e.target.id === 'sShop' || e.target.id === 'sTrackUrl' || e.target.id === 'sBaridi') refreshPreviews(); });
 document.getElementById('templates').addEventListener('click', e => {
   const b = e.target.closest('[data-test]');
   if (!b) return;

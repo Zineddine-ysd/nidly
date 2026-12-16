@@ -58,6 +58,12 @@
     <div class="totals-box" id="ofTotals"></div>
 
     <div class="section-title">Autres</div>
+    <div class="form-row full">
+      <div class="form-group">
+        <label>Paiement</label>
+        <select id="ofPay"><option value="cod">💵 À la livraison</option><option value="baridimob">💳 BaridiMob</option></select>
+      </div>
+    </div>
     <div class="form-row">
       <div class="form-group"><label>Notes internes</label><textarea id="ofNotes" rows="2" style="min-height:60px;" placeholder="ex : appeler avant livraison"></textarea></div>
       <div class="form-group" id="ofStatusGroup">
@@ -167,6 +173,9 @@
     <div class="filter-group"><label>Au</label><input type="date" id="fTo"></div>
     <div class="filter-group">
       <select id="fType"><option value="">Tous types</option><option value="desk">Stop desk</option><option value="maison">Domicile</option></select>
+    </div>
+    <div class="filter-group">
+      <select id="fPay"><option value="">Tous paiements</option><option value="baridimob">💳 BaridiMob</option><option value="cod">À la livraison</option></select>
     </div>
     <div class="filter-group"><select id="fWilaya"><option value="">Toutes wilayas</option></select></div>
     <div class="filter-group">
@@ -308,6 +317,7 @@ function computeFiltered() {
   const from = document.getElementById('fFrom').value;
   const to = document.getElementById('fTo').value;
   const type = document.getElementById('fType').value;
+  const pay = document.getElementById('fPay').value;
   const wilaya = document.getElementById('fWilaya').value;
   const sort = document.getElementById('fSort').value;
   const fromD = from ? new Date(from + 'T00:00:00') : null;
@@ -317,6 +327,7 @@ function computeFiltered() {
     if (fromD && d < fromD) return false;
     if (toD && d > toD) return false;
     if (type && (o.shipping_type === 'maison' ? 'maison' : 'desk') !== type) return false;
+    if (pay && (o.payment_method === 'baridimob' ? 'baridimob' : 'cod') !== pay) return false;
     if (wilaya && o.wilaya_name !== wilaya) return false;
     return matchesSearch(o, term);
   });
@@ -462,6 +473,7 @@ function renderOrder(o, term) {
         </div>
         <div class="order-badges">
           ${statusBadge(o.status)}
+          ${paymentBadge(o)}
           ${waPill(o.id)}
           <button class="btn-xs btn-xs-wa" data-action="wa-menu">${WA_ICON} WhatsApp ▾</button>
           <button class="btn-xs btn-xs-copy" data-action="copy-all">📋 Tout copier</button>
@@ -1039,6 +1051,7 @@ async function openOrderForm(order = null) {
   ofEl('ofFee').value = order ? (order.shipping_price || 0) : 0;
   ofEl('ofFeeHint').textContent = order ? 'actuel' : 'auto';
   ofEl('ofNotes').value = order?.notes || '';
+  ofEl('ofPay').value = order?.payment_method === 'baridimob' ? 'baridimob' : 'cod';
   ofEl('ofStatusGroup').style.display = order ? '' : 'none';
   if (order) ofEl('ofStatus').value = order.status;
   ofEl('ofConfirmRow').style.display = order ? 'none' : '';
@@ -1100,7 +1113,8 @@ async function submitOrderForm() {
     shipping_type: type,
     shipping_price: parseFloat(ofEl('ofFee').value) || 0,
     items: items.map(({ id, ...rest }) => (id ? { id, ...rest } : rest)),
-    notes: ofEl('ofNotes').value.trim() || null
+    notes: ofEl('ofNotes').value.trim() || null,
+    payment_method: ofEl('ofPay').value
   };
 
   btn.disabled = true; btn.textContent = '⏳ Enregistrement…';
@@ -1195,11 +1209,11 @@ document.addEventListener('click', e => {
 document.getElementById('moreWrap').addEventListener('click', e => {
   if (e.target.id === 'btnMore') { shown += PAGE; render(); }
 });
-['fSearch', 'fFrom', 'fTo', 'fType', 'fWilaya', 'fSort'].forEach(id => {
+['fSearch', 'fFrom', 'fTo', 'fType', 'fPay', 'fWilaya', 'fSort'].forEach(id => {
   document.getElementById(id).addEventListener(id === 'fSearch' ? 'input' : 'change', () => { shown = PAGE; render(); });
 });
 document.getElementById('fReset').addEventListener('click', () => {
-  ['fSearch', 'fFrom', 'fTo', 'fType', 'fWilaya'].forEach(id => { document.getElementById(id).value = ''; });
+  ['fSearch', 'fFrom', 'fTo', 'fType', 'fPay', 'fWilaya'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('fSort').value = 'recent';
   tab = 'all'; shown = PAGE;
   render();

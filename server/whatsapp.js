@@ -107,7 +107,9 @@ function orderVars(o, s) {
     adresse: c.address || '',
     tracking, lien_suivi: trackLink ? `Suivi : ${trackLink}` : '',
     commande: String(o.id || '').slice(0, 8).toUpperCase(),
-    statut: o.yalidine_status || o.status || ''
+    statut: o.yalidine_status || o.status || '',
+    paiement: o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    infos_baridimob: o.payment_method === 'baridimob' ? String(s.baridimob_info || '').trim() : ''
   };
 }
 

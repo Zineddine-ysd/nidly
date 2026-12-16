@@ -346,7 +346,8 @@ html[dir="rtl"] .form-row select { background-position: left .9rem center; paddi
 .shipping-option-item:has(input:checked) {
   border-color: var(--terra); background: rgba(196,123,107,.04);
 }
-.shipping-option-item input[type="radio"] {
+.shipping-option-item input[type="radio"],
+.shipping-option-item input[type="checkbox"] {
   width: 16px; height: 16px; min-width: 16px;
   accent-color: var(--terra); cursor: pointer; margin: 0;
   border: none; padding: 0; background: transparent; box-shadow: none;
@@ -694,6 +695,16 @@ fbq('track', 'PageView');
             <input type="text" name="notes" placeholder="Code porte, heure préférée, remarques...">
           </div>
 
+          <div class="form-row">
+            <label class="shipping-option-item" id="baridiOption">
+              <input type="checkbox" name="pay_baridimob" id="payBaridimob" value="1">
+              <div>
+                <div class="ship-label-main" data-fr="💳 Je souhaite payer avec BaridiMob" data-ar="💳 أرغب في الدفع عبر بريدي موب">💳 Je souhaite payer avec BaridiMob</div>
+                <div class="ship-label-sub" data-fr="Facultatif — nous vous envoyons les infos pour payer par WhatsApp ou SMS." data-ar="اختياري — نرسل لك معلومات الدفع عبر واتساب أو SMS.">Facultatif — nous vous envoyons les infos pour payer par WhatsApp ou SMS.</div>
+              </div>
+            </label>
+          </div>
+
           <button type="submit" class="btn-order" id="submitBtn" data-fr="Valider ma commande" data-ar="تأكيد طلبي">Valider ma commande</button>
 
           <div class="secure-note" id="secureNote">
@@ -762,13 +773,19 @@ fbq('track', 'PageView');
   }
 
   // ── WA MESSAGE ──
-  function buildWAMessage(name, items, total) {
+  function buildWAMessage(name, items, total, baridimob) {
     const greeting = getGreeting(currentLang);
     const itemsText = items.map(i => `- ${i.name} x${i.qty}`).join('\n');
     if (currentLang === 'ar') {
-      return `${greeting}،\n\nلقد أتممت طلبي تحت الاسم: ${name}\n\nتفاصيل الطلب:\n${itemsText}\n\nالمجموع: ${total} DA\n\nأؤكد طلبي بنسبة 100% وسأكون متاحاً عند اتصال مندوب Yalidine.`;
+      return `${greeting}،\n\nلقد أتممت طلبي تحت الاسم: ${name}\n\nتفاصيل الطلب:\n${itemsText}\n\nالمجموع: ${total} DA\n\n${baridimob ? 'أرغب في الدفع عبر بريدي موب.\n\n' : ''}أؤكد طلبي بنسبة 100% وسأكون متاحاً عند اتصال مندوب Yalidine.`;
     }
-    return `${greeting},\n\nJ'ai passé une commande sous le nom : ${name}\n\nDetail de la commande :\n${itemsText}\n\nTotal : ${total} DA\n\nJe confirme ma commande a 100% et serai disponible lors de l'appel du livreur Yalidine.`;
+    return `${greeting},\n\nJ'ai passé une commande sous le nom : ${name}\n\nDetail de la commande :\n${itemsText}\n\nTotal : ${total} DA\n\n${baridimob ? 'Je souhaite payer avec BaridiMob.\n\n' : ''}Je confirme ma commande a 100% et serai disponible lors de l'appel du livreur Yalidine.`;
+  }
+
+  function updateSecureNote() {
+    const el = document.getElementById('secureNote');
+    if (!el) return;
+    el.textContent = document.getElementById('payBaridimob')?.checked ? t('secureNoteBaridi') : t('secureNote');
   }
 
   // ── TRANSLATIONS ──
@@ -800,6 +817,7 @@ fbq('track', 'PageView');
       articles: 'articles',
       phoneCheckNote: "Assurez-vous que ce numéro est actif et reçoit des appels — le livreur vous contactera dessus.",
       secureNote: '🔒 Paiement à la livraison — aucun risque',
+      secureNoteBaridi: '💳 Paiement BaridiMob — nous vous envoyons les infos par WhatsApp ou SMS',
       removeTitle: 'Retirer',
       continueShop: '← Voir les boîtes de rangement',
       sending: 'Envoi en cours...',
@@ -832,6 +850,7 @@ fbq('track', 'PageView');
       articles: 'منتجات',
       phoneCheckNote: 'تأكد أن هذا الرقم نشط ويستقبل المكالمات — سيتصل بك المندوب على هذا الرقم.',
       secureNote: '🔒 الدفع عند الاستلام — بدون أي مخاطرة',
+      secureNoteBaridi: '💳 الدفع عبر بريدي موب — نرسل لك المعلومات عبر واتساب أو SMS',
       removeTitle: 'حذف',
       continueShop: 'عرض صناديق التنظيم ←',
       sending: 'جارٍ الإرسال...',
@@ -857,7 +876,7 @@ fbq('track', 'PageView');
     document.getElementById('cartLabel').textContent = t('cartLabel');
     document.getElementById('orderWarningText').innerHTML = t('orderWarning');
     document.getElementById('phoneCheckNote').textContent = t('phoneCheckNote');
-    document.getElementById('secureNote').textContent = t('secureNote');
+    updateSecureNote();
     const csBtn = document.getElementById('continueShopBtn');
     if (csBtn) {
       const type = detectCartType();
@@ -1176,6 +1195,8 @@ fbq('track', 'PageView');
     };
     const items = cart.map(i => ({ id: i.id, name: i.name, price: i.price, qty: i.qty }));
     const notes = form.notes.value || null;
+    const payBaridimob = !!document.getElementById('payBaridimob')?.checked;
+    const payment_method = payBaridimob ? 'baridimob' : 'cod';
     const totalAmount = subtotal + shippingPrice;
 
     const submitBtn = document.getElementById('submitBtn');
@@ -1196,7 +1217,7 @@ fbq('track', 'PageView');
           stopdesk_id,
           stopdesk_name,
           shipping_price: shippingPrice,
-          shipping_type, notes
+          shipping_type, notes, payment_method
         })
       });
 
@@ -1208,7 +1229,7 @@ fbq('track', 'PageView');
         localStorage.removeItem('nidly_cart');
         updateNavCount();
 
-        const waMsg = buildWAMessage(customer.name, items, totalAmount);
+        const waMsg = buildWAMessage(customer.name, items, totalAmount, payBaridimob);
         const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waMsg)}`;
         const viberUrl = `viber://chat?number=%2B${WHATSAPP_NUMBER}&text=${encodeURIComponent(waMsg)}`;
 
@@ -1272,6 +1293,7 @@ fbq('track', 'PageView');
         }
       });
       document.getElementById('communeSelect')?.addEventListener('change', recomputeShipping);
+      document.getElementById('payBaridimob')?.addEventListener('change', updateSecureNote);
       document.querySelectorAll('input[name="shipping_type"]').forEach(r =>
         r.addEventListener('change', recomputeShipping)
       );

@@ -407,8 +407,9 @@ const DEFAULT_SETTINGS = {
   shop_name: 'Nidly',
   admin_whatsapp: '213551901977',
   tracking_url: '',
+  baridimob_info: '',
   wa_templates: {
-    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏",
+    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏\n{infos_baridimob}",
     reminder: "Bonjour {prenom} 👋\nPetit rappel de {boutique} : votre commande ({articles_ligne}, total {total} DA) attend encore votre confirmation.\nPouvez-vous nous répondre pour qu'on puisse l'expédier ? Merci 🙏",
     shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
     delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
@@ -417,7 +418,7 @@ const DEFAULT_SETTINGS = {
     custom: "Bonjour {prenom}, "
   },
   sms_templates: {
-    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS.",
+    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS. {infos_baridimob}",
     reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS.",
     arrived: "Bonjour, j'espère que vous allez bien. Votre commande des boîtes de rangement est arrivée au niveau du bureau : {bureau}."
   },
@@ -462,6 +463,7 @@ function sanitizeSettings(input) {
   if (input.shop_name !== undefined) s.shop_name = String(input.shop_name || '').slice(0, 60);
   if (input.admin_whatsapp !== undefined) s.admin_whatsapp = String(input.admin_whatsapp || '').replace(/[^\d]/g, '').slice(0, 15);
   if (input.tracking_url !== undefined) s.tracking_url = String(input.tracking_url || '').trim().slice(0, 300);
+  if (input.baridimob_info !== undefined) s.baridimob_info = String(input.baridimob_info || '').trim().slice(0, 500);
   if (isPlainObject(input.wa_templates)) {
     s.wa_templates = {};
     for (const [k, v] of Object.entries(input.wa_templates)) {
@@ -659,6 +661,28 @@ async function checkSchema() {
   return schemaStatus;
 }
 
+// ─── Mode de paiement ────────────────────────────────────────────────────────
+// 'cod' = paiement à la livraison (par défaut), 'baridimob' = le client a coché
+// « Je souhaite payer avec BaridiMob ». Stocké dans la colonne orders.payment_method
+// (supabase-migration-paiement.sql). Tant que la colonne n'existe pas, le choix
+// est noté au début des notes avec BARIDIMOB_NOTE, pour ne rien perdre.
+const PAYMENT_METHODS = ['cod', 'baridimob'];
+const BARIDIMOB_NOTE = '💳 Paiement BaridiMob';
+function normPaymentMethod(v) { return PAYMENT_METHODS.includes(v) ? v : 'cod'; }
+function orderPaymentMethod(o) {
+  if (o.payment_method) return normPaymentMethod(o.payment_method);
+  return String(o.notes || '').startsWith(BARIDIMOB_NOTE) ? 'baridimob' : 'cod';
+}
+function isMissingColumnError(error, col) {
+  const msg = `${error?.code || ''} ${error?.message || ''}`;
+  return /PGRST204|column|schema cache/i.test(msg) && msg.includes(col);
+}
+function withBaridiNote(notes) {
+  const n = String(notes || '');
+  if (n.startsWith(BARIDIMOB_NOTE)) return n;
+  return n ? `${BARIDIMOB_NOTE} — ${n}` : BARIDIMOB_NOTE;
+}
+
 function rowToOrder(o) {
   const yd = isPlainObject(o.yalidine_data) ? o.yalidine_data : null;
   return {
@@ -676,6 +700,7 @@ function rowToOrder(o) {
     shipping_type: o.shipping_type || 'desk',
     total_amount: o.total_amount != null ? Number(o.total_amount) : itemsSubtotal(o.items) + (Number(o.shipping_price) || 0),
     notes: o.notes || null,
+    payment_method: orderPaymentMethod(o),
     yalidine_tracking: o.yalidine_tracking || null,
     yalidine_label: o.yalidine_label || null,
     yalidine_import_id: o.yalidine_import_id || null,
@@ -740,7 +765,14 @@ async function dbListOrderRows({ limit = 500, ids = null, trackings = null, trac
 
 async function dbInsertOrderRow(row) {
   if (supabase) {
-    const { data, error } = await supabase.from('orders').insert(row).select().single();
+    let { data, error } = await supabase.from('orders').insert(row).select().single();
+    if (error && 'payment_method' in row && isMissingColumnError(error, 'payment_method')) {
+      // Colonne pas encore créée : on garde le choix BaridiMob dans les notes
+      console.warn('⚠️  Colonne "payment_method" manquante → exécute supabase-migration-paiement.sql dans Supabase');
+      const { payment_method, ...rest } = row;
+      if (payment_method === 'baridimob') rest.notes = withBaridiNote(rest.notes);
+      ({ data, error } = await supabase.from('orders').insert(rest).select().single());
+    }
     if (error) throw error;
     return data;
   }
@@ -762,6 +794,15 @@ async function dbUpdateOrderRow(id, patch) {
     const { data, error } = await supabase.from('orders').update(payload).eq('id', id).select().maybeSingle();
     if (!error) return data;
     const msg = `${error.code || ''} ${error.message || ''}`;
+    if ('payment_method' in payload && isMissingColumnError(error, 'payment_method')) {
+      const { payment_method, ...rest } = payload;
+      const cur = await dbGetOrderRow(id);
+      const notes = rest.notes !== undefined ? rest.notes : cur?.notes;
+      const clean = String(notes || '').replace(new RegExp('^' + BARIDIMOB_NOTE + '( — )?'), '');
+      rest.notes = payment_method === 'baridimob' ? withBaridiNote(clean) : (clean || null);
+      payload = rest;
+      continue;
+    }
     if (/PGRST204|column|schema cache/i.test(msg)) {
       const stripped = Object.fromEntries(Object.entries(payload).filter(([k]) => !OPTIONAL_ORDER_COLUMNS.includes(k)));
       if (Object.keys(stripped).length === Object.keys(payload).length) throw error;
@@ -1478,6 +1519,7 @@ app.put('/api/orders/:id', authMiddleware, async (req, res) => {
     for (const k of ['wilaya_id', 'commune_id', 'stopdesk_id']) if (b[k] !== undefined) patch[k] = toInt(b[k]);
     for (const k of ['wilaya_name', 'commune_name', 'stopdesk_name']) if (b[k] !== undefined) patch[k] = strOrNull(b[k], 150);
     if (b.notes !== undefined) patch.notes = strOrNull(b.notes, 1000);
+    if (b.payment_method !== undefined) patch.payment_method = normPaymentMethod(b.payment_method);
     if (b.shipping_type !== undefined) patch.shipping_type = b.shipping_type === 'maison' ? 'maison' : 'desk';
     if ((patch.shipping_type || row.shipping_type) === 'maison' && b.shipping_type !== undefined) {
       patch.stopdesk_id = null;
@@ -1592,7 +1634,8 @@ app.post('/api/orders', async (req, res) => {
       shipping_type: shippingType,
       total_amount: itemsSubtotal(items) + shippingPrice,
       items,
-      notes: strOrNull(b.notes, 1000)
+      notes: strOrNull(b.notes, 1000),
+      payment_method: normPaymentMethod(b.payment_method)
     });
     res.status(201).json(rowToOrder(row));
   } catch (err) {

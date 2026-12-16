@@ -221,6 +221,7 @@ const STATUS_META = {
   cancelled: { label: 'Annulée',    color: '#BDBDBD' }
 };
 function statusLabel(s) { return STATUS_META[s]?.label || s || '—'; }
+function paymentBadge(o) { return o && o.payment_method === 'baridimob' ? '<span class="badge badge-baridimob" title="Le client souhaite payer avec BaridiMob">💳 BaridiMob</span>' : ''; }
 function statusBadge(s) { return `<span class="badge badge-${esc(s || 'pending')}">${esc(statusLabel(s))}</span>`; }
 
 const YAL_GROUPS = {
@@ -274,9 +275,9 @@ function renderConfigBanners(containerId) {
 
 // ── Réglages ──────────────────────────────────────────────────────────────────
 const DEFAULT_SETTINGS_CLIENT = {
-  shop_name: 'Nidly', admin_whatsapp: '213551901977', tracking_url: '',
+  shop_name: 'Nidly', admin_whatsapp: '213551901977', tracking_url: '', baridimob_info: '',
   wa_templates: {
-    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏",
+    confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏\n{infos_baridimob}",
     reminder: "Bonjour {prenom} 👋\nPetit rappel de {boutique} : votre commande ({articles_ligne}, total {total} DA) attend encore votre confirmation.\nPouvez-vous nous répondre pour qu'on puisse l'expédier ? Merci 🙏",
     shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
     delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
@@ -285,7 +286,7 @@ const DEFAULT_SETTINGS_CLIENT = {
     custom: 'Bonjour {prenom}, '
   },
   sms_templates: {
-    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS.",
+    confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS. {infos_baridimob}",
     reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS.",
     arrived: "Bonjour, j'espère que vous allez bien. Votre commande des boîtes de rangement est arrivée au niveau du bureau : {bureau}."
   },
@@ -396,7 +397,9 @@ function orderVars(o, s = SETTINGS || DEFAULT_SETTINGS_CLIENT) {
     wilaya: o.wilaya_name || '', commune: o.commune_name || '',
     adresse: c.address || '',
     tracking, lien_suivi: trackLink ? `Suivi : ${trackLink}` : '',
-    commande: shortId(o.id), statut: o.yalidine_status || statusLabel(o.status)
+    commande: shortId(o.id), statut: o.yalidine_status || statusLabel(o.status),
+    paiement: o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    infos_baridimob: o.payment_method === 'baridimob' ? String(s.baridimob_info || '').trim() : ''
   };
 }
 function fillTemplate(tpl, vars) {
@@ -415,6 +418,7 @@ function orderRecap(o) {
     '🛍 Articles :',
     ...(o.items || []).map(i => `- ${i.name} x${i.qty} = ${fmtDA((i.price || 0) * (i.qty || 0))}`),
     `💰 Total : ${fmtDA(o.total_amount)} (dont livraison ${fmtDA(o.shipping_price)})`,
+    o.payment_method === 'baridimob' ? '💳 Le client souhaite payer avec BaridiMob' : null,
     o.yalidine_tracking ? `📦 ${o.yalidine_tracking} — ${o.yalidine_status || ''}` : null,
     o.notes ? `📝 ${o.notes}` : null,
     `Statut : ${statusLabel(o.status)}`

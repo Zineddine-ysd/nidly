@@ -108,6 +108,7 @@ a { color: inherit; }
 .badge-delivered { background: #D6E0D2; color: #33691E; }
 .badge-returned  { background: #FCE4EC; color: #AD1457; }
 .badge-cancelled { background: #FAFAFA; color: #616161; border: 1px solid #ddd; }
+.badge-baridimob { background: #FFF8E1; color: #8D6E00; border: 1px solid #F3D36B; }
 
 .yal-pill {
   display: inline-flex; align-items: center; gap: .35rem;
