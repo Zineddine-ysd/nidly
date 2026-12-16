@@ -254,7 +254,7 @@ function render(rows, excludedCount, sourceLabel) {
   document.getElementById('pickPanel').style.display = pick.length ? '' : 'none';
   document.getElementById('pickSub').textContent = `${pick.length} commande(s) — ${sourceLabel}`;
   document.getElementById('pickList').innerHTML = pick.map(r => `
-    <div class="pick"><span><b>${esc(r.label)}</b></span><span>${esc(r.name)}${r.baridimob ? ' ' + paymentBadge({ payment_method: 'baridimob' }) : ''}<br><small style="color:var(--bark);">${esc(r.place || '')}</small></span>
+    <div class="pick"><span><b>${esc(r.label)}</b></span><span>${esc(r.name)}${r.payment_method ? ' ' + paymentBadge(r) : ''}<br><small style="color:var(--bark);">${esc(r.place || '')}</small></span>
       <span>${r.items.map(i => `${esc(i.name.replace(/\s*[x×]\s*\d+\s*$/i, ''))} <b>×${i.qty}</b>`).join('<br>')}</span></div>`).join('');
 }
 
@@ -307,7 +307,7 @@ async function computeFromSite() {
       const items = (o.items || []).map(i => ({ name: i.name, qty: Number(i.qty) || 1, price: Number(i.price) || 0 }));
       const ca = items.reduce((s, i) => s + i.price * i.qty, 0);
       return {
-        label: `#${shortId(o.id)}`, name: `${o.customer?.name || '—'} · ${o.customer?.phone || ''}`, baridimob: o.payment_method === 'baridimob',
+        label: `#${shortId(o.id)}`, name: `${o.customer?.name || '—'} · ${o.customer?.phone || ''}`, payment_method: o.payment_method,
         place: [o.wilaya_name, o.commune_name, o.shipping_type === 'maison' ? 'domicile' : (o.stopdesk_name || 'stop desk')].filter(Boolean).join(' · '),
         items, ca, frais: Number(o.shipping_price) || 0, par: Number(o.total_amount) || ca + (Number(o.shipping_price) || 0)
       };

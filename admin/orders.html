@@ -61,7 +61,7 @@
     <div class="form-row full">
       <div class="form-group">
         <label>Paiement</label>
-        <select id="ofPay"><option value="cod">💵 À la livraison</option><option value="baridimob">💳 BaridiMob</option></select>
+        <select id="ofPay"><option value="cod">💵 À la livraison</option><option value="baridimob">💳 BaridiMob (pas encore payé)</option><option value="baridimob_paid">✅ Payé par BaridiMob (colis à 0 DA)</option></select>
       </div>
     </div>
     <div class="form-row">
@@ -175,7 +175,7 @@
       <select id="fType"><option value="">Tous types</option><option value="desk">Stop desk</option><option value="maison">Domicile</option></select>
     </div>
     <div class="filter-group">
-      <select id="fPay"><option value="">Tous paiements</option><option value="baridimob">💳 BaridiMob</option><option value="cod">À la livraison</option></select>
+      <select id="fPay"><option value="">Tous paiements</option><option value="baridimob">💳 BaridiMob à vérifier</option><option value="baridimob_paid">✅ Payé BaridiMob</option><option value="cod">À la livraison</option></select>
     </div>
     <div class="filter-group"><select id="fWilaya"><option value="">Toutes wilayas</option></select></div>
     <div class="filter-group">
@@ -268,6 +268,32 @@ async function loadOrders({ silent = false } = {}) {
   }
 }
 
+// Paiement BaridiMob reçu : colis Yalidine à 0 DA (livraison comprise)
+async function setPaid(o, paid, btn) {
+  const tracked = !!o.yalidine_tracking;
+  const yalNote = tracked ? ` Le colis ${o.yalidine_tracking} sera mis à jour chez Yalidine (possible tant qu'il est « En préparation »).` : '';
+  const ok = await confirmDialog(paid
+    ? { title: 'Paiement BaridiMob reçu ?', text: `La commande #${shortId(o.id)} passe en « Payé ». Le livreur n'encaissera rien (0 DA, livraison comprise).${yalNote}`, okLabel: '✅ Marquer payé' }
+    : { title: 'Annuler « payé » ?', text: `La commande #${shortId(o.id)} redevient « BaridiMob à vérifier ». Le livreur encaissera de nouveau le montant normal.${yalNote}`, okLabel: 'Annuler « payé »' });
+  if (!ok) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api(`/api/orders/${encodeURIComponent(o.id)}`, {
+      method: 'PUT',
+      body: { payment_method: paid ? 'baridimob_paid' : 'baridimob', sync_yalidine: tracked }
+    });
+    replaceOrder(r.order);
+    if (tracked && r.yalidine && !r.yalidine.ok) {
+      showToast(`⚠️ Enregistré, mais Yalidine n'a pas accepté : ${r.yalidine.message}. Change le montant à la main chez Yalidine.`, 8000);
+    } else {
+      showToast(paid ? (tracked ? '✅ Payé — colis Yalidine passé à 0 DA' : '✅ Payé — le colis partira à 0 DA') : '↩︎ « Payé » annulé', 4000);
+    }
+  } catch (err) {
+    showToast('❌ ' + err.message, 5000);
+    if (btn) btn.disabled = false;
+  }
+}
+
 function replaceOrder(o) {
   if (!o || !o.id) return;
   const i = allOrders.findIndex(x => String(x.id) === String(o.id));
@@ -327,7 +353,7 @@ function computeFiltered() {
     if (fromD && d < fromD) return false;
     if (toD && d > toD) return false;
     if (type && (o.shipping_type === 'maison' ? 'maison' : 'desk') !== type) return false;
-    if (pay && (o.payment_method === 'baridimob' ? 'baridimob' : 'cod') !== pay) return false;
+    if (pay && (o.payment_method || 'cod') !== pay) return false;
     if (wilaya && o.wilaya_name !== wilaya) return false;
     return matchesSearch(o, term);
   });
@@ -516,6 +542,8 @@ function renderOrder(o, term) {
       ${yal}
       <div class="order-actions">
         ${actions}
+        ${o.payment_method === 'baridimob' ? '<button class="btn-xs btn-xs-copy" data-action="mark-paid">✅ Payé (BaridiMob)</button>' : ''}
+        ${o.payment_method === 'baridimob_paid' ? '<button class="btn-xs btn-xs-copy" data-action="mark-unpaid">↩︎ Annuler « payé »</button>' : ''}
         <button class="btn-delete-order" data-action="delete">🗑 Supprimer</button>
       </div>
     </article>`;
@@ -717,7 +745,10 @@ async function openSendModal(o) {
     <strong>Destination :</strong> ${esc(o.wilaya_name || '—')} / ${esc(o.commune_name || '—')} — ${isDesk ? 'Stop desk' : 'À domicile'}<br>
     ${!isDesk ? `<strong>Adresse :</strong> ${esc(c.address || '—')}<br>` : ''}
     <strong>Articles :</strong> ${esc((o.items || []).map(i => `${i.name} x${i.qty}`).join(', ') || '—')}<br>
-    <strong>Montant articles à encaisser :</strong> ${esc(fmtDA(articles))} <span style="opacity:.75;">(+ ${esc(fmtDA(o.shipping_price))} de livraison payés par le client)</span>`;
+    ${o.payment_method === 'baridimob_paid'
+      ? `<strong>Montant à encaisser :</strong> 0 DA <span style="opacity:.75;">(✅ payé par BaridiMob, livraison comprise)</span>`
+      : `<strong>Montant articles à encaisser :</strong> ${esc(fmtDA(articles))} <span style="opacity:.75;">(+ ${esc(fmtDA(o.shipping_price))} de livraison payés par le client)</span>`}
+    ${o.payment_method === 'baridimob' ? `<br><span style="color:#8D6E00;">💳 Le client veut payer par BaridiMob : clique « ✅ Payé » sur la commande avant d'envoyer si tu as reçu l'argent.</span>` : ''}`;
   document.getElementById('sendWeight').value = s.weight;
   document.getElementById('sendLength').value = s.length;
   document.getElementById('sendWidth').value = s.width;
@@ -1051,7 +1082,7 @@ async function openOrderForm(order = null) {
   ofEl('ofFee').value = order ? (order.shipping_price || 0) : 0;
   ofEl('ofFeeHint').textContent = order ? 'actuel' : 'auto';
   ofEl('ofNotes').value = order?.notes || '';
-  ofEl('ofPay').value = order?.payment_method === 'baridimob' ? 'baridimob' : 'cod';
+  ofEl('ofPay').value = ['baridimob', 'baridimob_paid'].includes(order?.payment_method) ? order.payment_method : 'cod';
   ofEl('ofStatusGroup').style.display = order ? '' : 'none';
   if (order) ofEl('ofStatus').value = order.status;
   ofEl('ofConfirmRow').style.display = order ? 'none' : '';
@@ -1161,6 +1192,8 @@ document.getElementById('ordersList').addEventListener('click', e => {
     case 'refresh-yal': refreshOne(o, el); break;
     case 'details': openParcelDetails(o.id, { onUpdated: replaceOrder }); break;
     case 'delete-parcel': deleteParcel(o); break;
+    case 'mark-paid': setPaid(o, true, el); break;
+    case 'mark-unpaid': setPaid(o, false, el); break;
   }
 });
 document.getElementById('ordersList').addEventListener('change', e => {

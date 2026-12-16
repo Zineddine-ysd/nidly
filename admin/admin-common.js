@@ -221,7 +221,11 @@ const STATUS_META = {
   cancelled: { label: 'Annulée',    color: '#BDBDBD' }
 };
 function statusLabel(s) { return STATUS_META[s]?.label || s || '—'; }
-function paymentBadge(o) { return o && o.payment_method === 'baridimob' ? '<span class="badge badge-baridimob" title="Le client souhaite payer avec BaridiMob">💳 BaridiMob</span>' : ''; }
+function paymentBadge(o) {
+  if (o?.payment_method === 'baridimob_paid') return '<span class="badge badge-paid" title="Paiement BaridiMob reçu : colis Yalidine à 0 DA">✅ Payé BaridiMob</span>';
+  if (o?.payment_method === 'baridimob') return '<span class="badge badge-baridimob" title="Le client souhaite payer avec BaridiMob (pas encore marqué payé)">💳 BaridiMob</span>';
+  return '';
+}
 function statusBadge(s) { return `<span class="badge badge-${esc(s || 'pending')}">${esc(statusLabel(s))}</span>`; }
 
 const YAL_GROUPS = {
@@ -280,8 +284,8 @@ const DEFAULT_SETTINGS_CLIENT = {
     confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏\n{infos_baridimob}",
     reminder: "Bonjour {prenom} 👋\nPetit rappel de {boutique} : votre commande ({articles_ligne}, total {total} DA) attend encore votre confirmation.\nPouvez-vous nous répondre pour qu'on puisse l'expédier ? Merci 🙏",
     shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
-    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
-    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {total} DA.",
+    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {montant_a_payer} DA.",
+    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {montant_a_payer} DA.",
     no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
     custom: 'Bonjour {prenom}, '
   },
@@ -398,7 +402,8 @@ function orderVars(o, s = SETTINGS || DEFAULT_SETTINGS_CLIENT) {
     adresse: c.address || '',
     tracking, lien_suivi: trackLink ? `Suivi : ${trackLink}` : '',
     commande: shortId(o.id), statut: o.yalidine_status || statusLabel(o.status),
-    paiement: o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    paiement: o.payment_method === 'baridimob_paid' ? 'payé par BaridiMob' : o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    montant_a_payer: o.payment_method === 'baridimob_paid' ? '0' : fmtNum(o.total_amount ?? subtotal + (o.shipping_price || 0)),
     infos_baridimob: o.payment_method === 'baridimob' ? String(s.baridimob_info || '').trim() : ''
   };
 }
@@ -419,6 +424,7 @@ function orderRecap(o) {
     ...(o.items || []).map(i => `- ${i.name} x${i.qty} = ${fmtDA((i.price || 0) * (i.qty || 0))}`),
     `💰 Total : ${fmtDA(o.total_amount)} (dont livraison ${fmtDA(o.shipping_price)})`,
     o.payment_method === 'baridimob' ? '💳 Le client souhaite payer avec BaridiMob' : null,
+    o.payment_method === 'baridimob_paid' ? '✅ Payé par BaridiMob (rien à encaisser)' : null,
     o.yalidine_tracking ? `📦 ${o.yalidine_tracking} — ${o.yalidine_status || ''}` : null,
     o.notes ? `📝 ${o.notes}` : null,
     `Statut : ${statusLabel(o.status)}`

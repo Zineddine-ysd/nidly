@@ -412,8 +412,8 @@ const DEFAULT_SETTINGS = {
     confirm: "Bonjour {prenom} 👋\nC'est {boutique}. Nous avons bien reçu votre commande :\n{articles}\nTotal : {total} DA ({livraison}{bureau_txt}).\nPouvez-vous nous confirmer la commande ? Merci 🙏\n{infos_baridimob}",
     reminder: "Bonjour {prenom} 👋\nPetit rappel de {boutique} : votre commande ({articles_ligne}, total {total} DA) attend encore votre confirmation.\nPouvez-vous nous répondre pour qu'on puisse l'expédier ? Merci 🙏",
     shipped: "Bonjour {prenom}, votre commande {boutique} a été expédiée avec Yalidine 📦\nNuméro de suivi : {tracking}\n{lien_suivi}\nLe livreur vous appellera avant la livraison. Merci !",
-    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {total} DA.",
-    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {total} DA.",
+    delivery: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est en cours de livraison 🚚\nMerci de garder votre téléphone allumé pour l'appel du livreur Yalidine. Montant à payer : {montant_a_payer} DA.",
+    stopdesk: "Bonjour {prenom}, votre colis {boutique} ({tracking}) est arrivé au bureau Yalidine {bureau} 📍\nVous pouvez venir le récupérer avec votre pièce d'identité. Montant à payer : {montant_a_payer} DA.",
     no_answer: "Bonjour {prenom}, le livreur Yalidine a essayé de vous joindre pour votre commande {boutique} sans succès 📞\nQuand êtes-vous disponible pour la réception ? Merci de nous répondre ici 🙏",
     custom: "Bonjour {prenom}, "
   },
@@ -663,24 +663,32 @@ async function checkSchema() {
 
 // ─── Mode de paiement ────────────────────────────────────────────────────────
 // 'cod' = paiement à la livraison (par défaut), 'baridimob' = le client a coché
-// « Je souhaite payer avec BaridiMob ». Stocké dans la colonne orders.payment_method
+// « Je souhaite payer avec BaridiMob », 'baridimob_paid' = paiement BaridiMob reçu
+// (bouton « Payé » de l'admin) : le colis Yalidine part alors à 0 DA, livraison
+// comprise. Stocké dans la colonne orders.payment_method
 // (supabase-migration-paiement.sql). Tant que la colonne n'existe pas, le choix
-// est noté au début des notes avec BARIDIMOB_NOTE, pour ne rien perdre.
-const PAYMENT_METHODS = ['cod', 'baridimob'];
+// est noté au début des notes, pour ne rien perdre.
+const PAYMENT_METHODS = ['cod', 'baridimob', 'baridimob_paid'];
 const BARIDIMOB_NOTE = '💳 Paiement BaridiMob';
+const BARIDIMOB_PAID_NOTE = '✅ Payé par BaridiMob';
+const PAYMENT_NOTE_RE = /^(💳 Paiement BaridiMob|✅ Payé par BaridiMob)( — )?/;
 function normPaymentMethod(v) { return PAYMENT_METHODS.includes(v) ? v : 'cod'; }
 function orderPaymentMethod(o) {
   if (o.payment_method) return normPaymentMethod(o.payment_method);
-  return String(o.notes || '').startsWith(BARIDIMOB_NOTE) ? 'baridimob' : 'cod';
+  const n = String(o.notes || '');
+  if (n.startsWith(BARIDIMOB_PAID_NOTE)) return 'baridimob_paid';
+  return n.startsWith(BARIDIMOB_NOTE) ? 'baridimob' : 'cod';
 }
+function isPaidOrder(row) { return orderPaymentMethod(row) === 'baridimob_paid'; }
 function isMissingColumnError(error, col) {
   const msg = `${error?.code || ''} ${error?.message || ''}`;
   return /PGRST204|column|schema cache/i.test(msg) && msg.includes(col);
 }
-function withBaridiNote(notes) {
-  const n = String(notes || '');
-  if (n.startsWith(BARIDIMOB_NOTE)) return n;
-  return n ? `${BARIDIMOB_NOTE} — ${n}` : BARIDIMOB_NOTE;
+function withPaymentNote(notes, method) {
+  const clean = String(notes || '').replace(PAYMENT_NOTE_RE, '');
+  const tag = method === 'baridimob_paid' ? BARIDIMOB_PAID_NOTE : method === 'baridimob' ? BARIDIMOB_NOTE : '';
+  if (!tag) return clean || null;
+  return clean ? `${tag} — ${clean}` : tag;
 }
 
 function rowToOrder(o) {
@@ -770,7 +778,7 @@ async function dbInsertOrderRow(row) {
       // Colonne pas encore créée : on garde le choix BaridiMob dans les notes
       console.warn('⚠️  Colonne "payment_method" manquante → exécute supabase-migration-paiement.sql dans Supabase');
       const { payment_method, ...rest } = row;
-      if (payment_method === 'baridimob') rest.notes = withBaridiNote(rest.notes);
+      rest.notes = withPaymentNote(rest.notes, payment_method);
       ({ data, error } = await supabase.from('orders').insert(rest).select().single());
     }
     if (error) throw error;
@@ -797,9 +805,7 @@ async function dbUpdateOrderRow(id, patch) {
     if ('payment_method' in payload && isMissingColumnError(error, 'payment_method')) {
       const { payment_method, ...rest } = payload;
       const cur = await dbGetOrderRow(id);
-      const notes = rest.notes !== undefined ? rest.notes : cur?.notes;
-      const clean = String(notes || '').replace(new RegExp('^' + BARIDIMOB_NOTE + '( — )?'), '');
-      rest.notes = payment_method === 'baridimob' ? withBaridiNote(clean) : (clean || null);
+      rest.notes = withPaymentNote(rest.notes !== undefined ? rest.notes : cur?.notes, payment_method);
       payload = rest;
       continue;
     }
@@ -916,7 +922,10 @@ async function buildParcelPayload(row, opts = {}, { forUpdate = false } = {}) {
   const total = row.total_amount != null ? Number(row.total_amount) : itemsSubtotal(items) + shipping;
   // "price" = montant des articles encaissé par le livreur (les frais de livraison
   // sont ajoutés par Yalidine sauf si freeshipping = true)
-  const price = Math.max(0, Math.round(opts.price !== undefined && opts.price !== '' && opts.price !== null ? Number(opts.price) : total - shipping));
+  // Payé par BaridiMob : le livreur n'encaisse rien (articles à 0 DA, livraison offerte)
+  const paid = isPaidOrder(row);
+  const hasPriceOpt = opts.price !== undefined && opts.price !== '' && opts.price !== null;
+  const price = Math.max(0, Math.round(hasPriceOpt ? Number(opts.price) : (paid ? 0 : total - shipping)));
 
   const isStopdesk = opts.is_stopdesk !== undefined ? !!opts.is_stopdesk : row.shipping_type !== 'maison';
   const stopdeskId = isStopdesk ? toInt(opts.stopdesk_id ?? row.stopdesk_id) : null;
@@ -951,12 +960,12 @@ async function buildParcelPayload(row, opts = {}, { forUpdate = false } = {}) {
     product_list: productList,
     price,
     do_insurance: opts.do_insurance !== undefined ? !!opts.do_insurance : d.do_insurance !== false,
-    declared_value: Math.round(num(opts.declared_value, 0) || price),
+    declared_value: Math.round(num(opts.declared_value, 0) || price || Math.max(0, total - shipping)),
     length: num(opts.length, num(d.length, 0)),
     width: num(opts.width, num(d.width, 0)),
     height: num(opts.height, num(d.height, 0)),
     weight: num(opts.weight, num(d.weight, 0)),
-    freeshipping: opts.freeshipping !== undefined ? !!opts.freeshipping : !!d.freeshipping,
+    freeshipping: paid ? true : (opts.freeshipping !== undefined ? !!opts.freeshipping : !!d.freeshipping),
     is_stopdesk: isStopdesk,
     has_exchange: !!opts.has_exchange
   };

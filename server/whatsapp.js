@@ -108,7 +108,8 @@ function orderVars(o, s) {
     tracking, lien_suivi: trackLink ? `Suivi : ${trackLink}` : '',
     commande: String(o.id || '').slice(0, 8).toUpperCase(),
     statut: o.yalidine_status || o.status || '',
-    paiement: o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    paiement: o.payment_method === 'baridimob_paid' ? 'payé par BaridiMob' : o.payment_method === 'baridimob' ? 'BaridiMob' : 'paiement à la livraison',
+    montant_a_payer: o.payment_method === 'baridimob_paid' ? '0' : fmtNum(o.total_amount ?? subtotal + (o.shipping_price || 0)),
     infos_baridimob: o.payment_method === 'baridimob' ? String(s.baridimob_info || '').trim() : ''
   };
 }
