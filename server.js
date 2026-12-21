@@ -184,6 +184,9 @@ function itemsSubtotal(items) {
   return (Array.isArray(items) ? items : []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
 }
 
+// Lot perso du site : prix des boîtes donné par la boutique à la confirmation (0 DA en attendant)
+function isPricePendingItem(i) { return /lot\s*perso/i.test(String(i?.name || '')) && !(Number(i?.price) > 0); }
+
 function sanitizeItems(items) {
   if (!Array.isArray(items)) return [];
   return items.slice(0, 60).map(i => {
@@ -925,6 +928,11 @@ async function buildParcelPayload(row, opts = {}, { forUpdate = false } = {}) {
   // Payé par BaridiMob : le livreur n'encaisse rien (articles à 0 DA, livraison offerte)
   const paid = isPaidOrder(row);
   const hasPriceOpt = opts.price !== undefined && opts.price !== '' && opts.price !== null;
+  // Lot perso commandé sur le site sans prix : la boutique le fixe à la confirmation.
+  // Tant qu'il est à 0 DA, on bloque l'envoi pour ne pas créer un colis à encaisser 0 DA.
+  if (!hasPriceOpt && !paid && items.some(isPricePendingItem)) {
+    throw userError('Prix du lot perso à compléter : clique sur « Modifier » et mets le prix des boîtes avant l\'envoi à Yalidine.');
+  }
   const price = Math.max(0, Math.round(hasPriceOpt ? Number(opts.price) : (paid ? 0 : total - shipping)));
 
   const isStopdesk = opts.is_stopdesk !== undefined ? !!opts.is_stopdesk : row.shipping_type !== 'maison';

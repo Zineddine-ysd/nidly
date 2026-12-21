@@ -157,16 +157,18 @@ const LOT_KEYS = { 'Lot Mini': 'mini', 'Lot Standard': 'standard', 'Lot Méga': 
 function classify(text) {
   const d = String(text || '').toLowerCase();
   const hasMega = d.includes('méga') || d.includes('mega');
-  const hasStd = d.includes('standard') && !d.includes('rangement');
+  // Les lots « rangement » comptent dans Standard / Mini (règle de la boutique)
+  const hasStd = d.includes('standard');
   const hasMini = d.includes('mini');
-  const hasPerso = d.includes('perso');
+  const hasPerso = d.includes('perso') || !!persoComposition(text);
   const hasRangement = d.includes('rangement');
   const count = [hasMega, hasStd, hasMini, hasPerso].filter(Boolean).length;
   if (count > 1) return 'Mixte';
   if (hasMega) return 'Lot Méga';
   if (hasStd) return 'Lot Standard';
   if (hasMini) return 'Lot Mini';
-  if (hasPerso || hasRangement) return 'Lot Perso / spécial';
+  if (hasPerso) return 'Lot Perso / spécial';
+  if (hasRangement) return 'Autre';
   return 'Autre';
 }
 function extractQty(text) {
@@ -189,8 +191,25 @@ function compute(rows, c) {
     totals.orders++; totals.ca += r.ca; totals.frais += r.frais; totals.par += r.par;
     const seen = new Set();
     let rowTypes = new Set();
-    for (const it of r.items) {
-      const type = classify(it.name);
+    for (const it0 of r.items) {
+      let it = it0;
+      let type = classify(it.name);
+      // Un Lot Mini ×2 compte comme un Standard
+      if (type === 'Lot Mini' && it.qty >= 2) {
+        const std = Math.floor(it.qty / 2);
+        const ts = add('Lot Standard');
+        ts.lots += std;
+        if (it.price !== undefined) ts.ca += it.price * 2 * std;
+        if (!seen.has('Lot Standard')) { ts.orders++; seen.add('Lot Standard'); }
+        rowTypes.add('Lot Standard');
+        units.XL += c.standard.XL * std; units.L += c.standard.L * std; units.M += c.standard.M * std;
+        if (it.qty % 2 === 0) continue;
+        it = { ...it, qty: 1 };
+      }
+      if (type === 'Lot Perso / spécial') {
+        const comp = persoComposition(it.name);
+        if (comp) { units.XL += comp.XL * it.qty; units.L += comp.L * it.qty; units.M += comp.M * it.qty; }
+      }
       rowTypes.add(type);
       const t = add(type);
       t.lots += it.qty;
@@ -247,7 +266,7 @@ function render(rows, excludedCount, sourceLabel) {
     <tr class="total"><td>Total</td><td class="num">${fmtNum(tl)}</td><td class="num">${totals.orders}</td><td class="num">${esc(fmtDA(tca))}</td><td></td></tr></tbody>`;
   document.getElementById('excluded').textContent = [
     excludedCount ? `${excludedCount} commande(s) test exclue(s) automatiquement.` : '',
-    types['Autre'] || types['Lot Perso / spécial'] ? 'Les lots « Perso / spécial » et « Autre » ne sont pas comptés dans les boîtes (composition variable).' : ''
+    types['Autre'] || types['Lot Perso / spécial'] ? 'Les lots perso sont comptés dans les boîtes quand leur composition XL-L-M est écrite (ex. 4-10-16) ; « Autre » ne l\'est pas.' : ''
   ].filter(Boolean).join(' ');
 
   const pick = rows.filter(r => r.label);

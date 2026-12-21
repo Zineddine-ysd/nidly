@@ -40,6 +40,7 @@ function logout() {
 // Livraisons, Produits et Statistiques sont retirés du menu (déc. 2026, à sa demande) ;
 // les pages existent toujours : deliveries.html, products.html, stats.html.
 const NAV_LINKS = [
+  ['recap.html', 'Récap du soir'],
   ['orders.html', 'Commandes'],
   ['colis-arrives.html', 'Colis arrivés'],
   ['messages.html', 'Messages'],
@@ -378,6 +379,51 @@ function openWa(phone, text) {
   window.open(url, '_blank', 'noopener');
   return true;
 }
+// ── Lots : comptage Mini / Standard / Méga / Perso ──────────────────────────
+// Lot perso du site : prix des boîtes donné à la confirmation (0 DA en attendant).
+function isPricePending(item) { return /lot\s*perso/i.test(String(item?.name || '')) && !(Number(item?.price) > 0); }
+function orderHasPendingPrice(o) { return (o?.items || []).some(isPricePending); }
+// « Lot Perso 4-10-16 (XL-L-M) » → { XL: 4, L: 10, M: 16 }
+function persoComposition(name) {
+  const m = String(name || '').match(/(\d{1,3})\s*-\s*(\d{1,3})\s*-\s*(\d{1,3})/);
+  return m ? { XL: +m[1], L: +m[2], M: +m[3] } : null;
+}
+// Règles : les lots « rangement » comptent dans Standard / Mini ; une composition XL-L-M = lot perso.
+function lotType(name) {
+  const d = normTxt(name);
+  if (d.includes('perso') || persoComposition(name)) return 'perso';
+  if (d.includes('mega')) return 'mega';
+  if (d.includes('standard')) return 'standard';
+  if (d.includes('mini')) return 'mini';
+  return 'autre';
+}
+// Compte les lots de plusieurs commandes. Un Lot Mini ×2 compte comme un Standard.
+// cfg = Réglages > calculateur (compositions et boîtes par carton).
+function countLots(orders, cfg) {
+  const r = { mini: 0, standard: 0, mega: 0, perso: [], autre: [], units: { XL: 0, L: 0, M: 0 } };
+  const addUnits = (c, n) => { for (const k of ['XL', 'L', 'M']) r.units[k] += (Number(c?.[k]) || 0) * n; };
+  for (const o of orders) {
+    for (const it of o.items || []) {
+      const qty = Math.max(1, Number(it.qty) || 1);
+      const type = lotType(it.name);
+      if (type === 'mini') {
+        const std = Math.floor(qty / 2), mini = qty % 2;
+        r.standard += std; r.mini += mini;
+        addUnits(cfg.standard, std); addUnits(cfg.mini, mini);
+      } else if (type === 'standard' || type === 'mega') {
+        r[type] += qty; addUnits(cfg[type], qty);
+      } else if (type === 'perso') {
+        const comp = persoComposition(it.name);
+        r.perso.push({ order: o, name: it.name, qty, comp, pending: isPricePending(it) });
+        if (comp) addUnits(comp, qty);
+      } else {
+        r.autre.push({ order: o, name: it.name, qty });
+      }
+    }
+  }
+  return r;
+}
+
 function orderVars(o, s = SETTINGS || DEFAULT_SETTINGS_CLIENT) {
   const c = o.customer || {};
   const name = String(c.name || '').trim();

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Récap du soir — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.early { background: #FFF8E1; border: 1px solid #F3D36B; color: #6d5500; border-radius: var(--radius); padding: .6rem .9rem; font-size: .84rem; margin-bottom: 1rem; }
+.lot-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9rem; margin-bottom: 1rem; }
+@media (max-width: 600px) { .lot-cards { grid-template-columns: 1fr; } }
+.lcard { border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; background: var(--white); }
+.lcard .lname { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--bark); font-weight: 600; }
+.lcard .lnum { font-family: 'Cormorant Garamond', serif; font-size: 2.4rem; font-weight: 600; line-height: 1.1; }
+.lcard .lsub { font-size: .76rem; color: var(--bark); }
+.rule { font-size: .8rem; color: var(--bark); margin: .2rem 0 .9rem; }
+.actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .9rem; }
+.miss { color: #C62828; font-weight: 600; }
+.muted { color: var(--bark); font-size: .8rem; }
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+
+<div class="container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Récap du soir</h1>
+      <div class="page-sub" id="pageSub">Les chiffres de la journée, à regarder vers 22 h (heure d'Alger).</div>
+    </div>
+    <div class="head-actions">
+      <input type="date" id="day" class="btn btn-ghost" style="padding:.45rem .6rem;">
+      <button class="btn btn-ghost" type="button" id="btnCopy">📋 Copier le récap</button>
+      <button class="btn btn-primary" type="button" id="btnRefresh">🔄 Actualiser</button>
+    </div>
+  </div>
+
+  <div id="early" class="early" hidden></div>
+  <div class="kpi-grid" id="kpis" style="grid-template-columns:repeat(5,1fr);"></div>
+
+  <div class="panel">
+    <h2>📱 Clientes à relancer</h2>
+    <div class="rule">Règle : commandes encore « en attente » passées ce jour-là ou les 2 jours d'avant, un seul numéro par cliente, commandes test exclues. Rien n'est envoyé tant que tu n'appuies pas sur le bouton.</div>
+    <div class="actions">
+      <button class="btn btn-ghost btn-sm" type="button" id="btnCopyPhones">📋 Copier les numéros</button>
+      <button class="btn btn-sage btn-sm" type="button" id="btnSms" disabled>📱 Envoyer le rappel SMS</button>
+    </div>
+    <div class="table-wrap"><table class="data" id="smsTable"></table></div>
+  </div>
+
+  <div class="panel">
+    <h2>📦 À préparer</h2>
+    <div class="rule">Commandes confirmées pas encore envoyées à Yalidine, plus les colis Yalidine encore « en préparation ». Un Lot Mini ×2 compte comme un Standard ; les lots « rangement » comptent dans Standard ou Mini.</div>
+    <div class="lot-cards" id="lotCards"></div>
+    <div id="persoBox"></div>
+    <div class="table-wrap"><table class="data" id="unitsTable"></table></div>
+    <div class="muted" id="prepNote" style="margin-top:.6rem;"></div>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script>
+renderNav('recap.html');
+
+const TZ = 'Africa/Algiers';
+let cfg = null;
+let SMS_CFG = null;
+let state = null; // dernier calcul (pour copier / envoyer)
+
+function dayKey(v) { return new Date(v).toLocaleDateString('en-CA', { timeZone: TZ }); }
+function shiftDay(key, n) {
+  const d = new Date(key + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function algiersHour() { return parseInt(new Date().toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }), 10); }
+function fmtDay(key) { return new Date(key + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }); }
+function isTest(o) {
+  const t = normTxt(cfg.exclude_test_name || '');
+  return t && normTxt(o.customer?.name) === t && !(Number(o.total_amount) > 0);
+}
+function itemsLine(o) {
+  return (o.items || []).map(i => `${esc(i.name)} ×${esc(i.qty)}${isPricePending(i) ? ' <span class="miss">(prix à compléter)</span>' : ''}`).join('<br>');
+}
+
+async function compute() {
+  const btn = document.getElementById('btnRefresh');
+  btn.disabled = true; btn.textContent = '⏳ Calcul…';
+  try {
+    const day = document.getElementById('day').value || dayKey(Date.now());
+    const today = dayKey(Date.now());
+    let orders = await api('/api/orders?limit=3000');
+
+    // Statuts Yalidine « en préparation » relus avant de compter (ils peuvent être périmés)
+    let syncNote = '';
+    const stale = orders.filter(o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'preparation').map(o => o.id);
+    if (stale.length) {
+      try {
+        const r = await syncYalidineInChunks(stale, (n, t) => { btn.textContent = `⏳ Yalidine ${n}/${t}…`; });
+        if (r.changes.length) orders = await api('/api/orders?limit=3000');
+        syncNote = `Statuts Yalidine relus (${r.changes.length} changement(s)).`;
+      } catch (e) { syncNote = `Statuts Yalidine non relus : ${e.message}`; }
+    }
+
+    const real = orders.filter(o => !isTest(o));
+    const tests = orders.length - real.length;
+
+    // 1. Journée
+    const ofDay = real.filter(o => dayKey(o.createdAt) === day);
+    const confirmed = ofDay.filter(o => ['confirmed', 'shipped', 'delivered'].includes(o.status));
+    const pendingDay = ofDay.filter(o => o.status === 'pending');
+    const cancelled = ofDay.filter(o => o.status === 'cancelled');
+
+    // 2. Colis Yalidine en préparation (toutes dates)
+    const yprep = o => o.yalidine_tracking && yalGroup(o.yalidine_status) === 'preparation';
+    const yalPrep = real.filter(yprep);
+
+    // 3. Numéros à relancer : en attente, ce jour ou les 2 jours d'avant, un par numéro
+    const from = shiftDay(day, -2);
+    const seen = new Set();
+    const toRemind = real
+      .filter(o => o.status === 'pending' && dayKey(o.createdAt) >= from && dayKey(o.createdAt) <= day && toWaNumber(o.customer?.phone))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      .filter(o => { const n = toWaNumber(o.customer.phone); if (seen.has(n)) return false; seen.add(n); return true; });
+
+    // 4. À préparer
+    const todo = real.filter(o => (o.status === 'confirmed' && !o.yalidine_tracking) || (o.status === 'shipped' && yprep(o)));
+    const lots = countLots(todo, cfg);
+    const nbLots = lots.mini + lots.standard + lots.mega + lots.perso.reduce((s, p) => s + p.qty, 0);
+    const noPrice = real.filter(o => o.status !== 'cancelled' && orderHasPendingPrice(o) && !o.yalidine_tracking);
+
+    state = { day, ofDay, confirmed, pendingDay, cancelled, yalPrep, toRemind, todo, lots, nbLots, noPrice };
+
+    // ── Affichage ──
+    document.getElementById('pageSub').textContent = `Journée du ${fmtDay(day)} (heure d'Alger).`;
+    const early = document.getElementById('early');
+    const h = algiersHour();
+    early.hidden = !(day === today && h < 22);
+    early.textContent = `Il est ${h} h à Alger : la journée n'est pas finie, les chiffres peuvent encore bouger. Le récap complet, c'est à partir de 22 h.`;
+
+    const kpi = (label, value, sub = '', color = '') => `<div class="kpi"${color ? ` style="--kc:${color}"` : ''}><div class="kpi-label">${esc(label)}</div><div class="kpi-value">${esc(value)}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+    document.getElementById('kpis').innerHTML = [
+      kpi('Commandes du jour', ofDay.length, cancelled.length ? `dont ${cancelled.length} annulée(s)` : ''),
+      kpi('Confirmées', confirmed.length, 'parmi celles du jour'),
+      kpi('En attente', pendingDay.length, 'parmi celles du jour'),
+      kpi('Yalidine en préparation', yalPrep.length, 'colis créés, pas encore partis'),
+      kpi('Lots à préparer', nbLots, `${todo.length} commande(s)`)
+    ].join('');
+
+    // Relances
+    const tSms = document.getElementById('smsTable');
+    tSms.innerHTML = toRemind.length ? `
+      <thead><tr><th>Cliente</th><th>Numéro</th><th>Commande</th><th>Articles</th></tr></thead>
+      <tbody>${toRemind.map(o => `<tr>
+        <td>${esc(o.customer?.name || '—')}</td>
+        <td style="white-space:nowrap;">${esc(o.customer?.phone || '')}</td>
+        <td><small>#${esc(shortId(o.id))}<br>${esc(fmtDateTime(o.createdAt))}</small></td>
+        <td>${itemsLine(o)}</td></tr>`).join('')}</tbody>`
+      : '<tbody><tr><td class="muted">Personne à relancer.</td></tr></tbody>';
+    document.getElementById('btnCopyPhones').disabled = !toRemind.length;
+    const bSms = document.getElementById('btnSms');
+    bSms.textContent = `📱 Envoyer le rappel SMS (${toRemind.length})`;
+    bSms.disabled = !toRemind.length || !SMS_CFG?.configured;
+    bSms.title = SMS_CFG?.configured ? '' : 'SMS non configuré sur le serveur';
+
+    // Lots
+    const card = (name, n, comp) => `<div class="lcard"><div class="lname">${name}</div><div class="lnum">${n}</div><div class="lsub">${comp}</div></div>`;
+    const compTxt = k => `${cfg[k].XL} XL · ${cfg[k].L} L · ${cfg[k].M} M par lot`;
+    document.getElementById('lotCards').innerHTML =
+      card('Mini', lots.mini, compTxt('mini')) + card('Standard', lots.standard, compTxt('standard')) + card('Méga', lots.mega, compTxt('mega'));
+
+    const perso = lots.perso;
+    document.getElementById('persoBox').innerHTML = perso.length ? `
+      <h3 style="font-size:1rem;margin:.4rem 0 .5rem;">Lots perso (${perso.reduce((s, p) => s + p.qty, 0)})</h3>
+      <div class="table-wrap"><table class="data" style="margin-bottom:1rem;">
+        <thead><tr><th>Cliente</th><th>Composition XL-L-M</th><th class="num">Qté</th><th>Prix</th></tr></thead>
+        <tbody>${perso.map(p => `<tr><td>${esc(p.order.customer?.name || '—')} <small>#${esc(shortId(p.order.id))}</small></td>
+          <td>${p.comp ? `<b>${p.comp.XL}-${p.comp.L}-${p.comp.M}</b>` : '<span class="miss">composition manquante</span>'}</td>
+          <td class="num">${p.qty}</td><td>${p.pending ? '<span class="miss">à compléter</span>' : 'OK'}</td></tr>`).join('')}</tbody></table></div>` : '';
+
+    const sizes = ['XL', 'L', 'M'];
+    document.getElementById('unitsTable').innerHTML = `
+      <thead><tr><th>Boîtes</th><th class="num">Total</th><th class="num">Cartons à sortir</th></tr></thead>
+      <tbody>${sizes.map(k => { const u = lots.units[k], per = cfg.carton[k]; return `<tr><td>${k}</td><td class="num">${fmtNum(u)}</td><td class="num">${Math.ceil(u / per)} <small class="muted">(${per}/carton)</small></td></tr>`; }).join('')}</tbody>`;
+
+    document.getElementById('prepNote').innerHTML = [
+      lots.autre.length ? `${lots.autre.length} article(s) non reconnus comme lot, pas comptés : ${lots.autre.slice(0, 5).map(a => esc(a.name)).join(', ')}${lots.autre.length > 5 ? '…' : ''}.` : '',
+      noPrice.length ? `<span class="miss">${noPrice.length} commande(s) avec un lot perso sans prix</span> : mets le prix dans Commandes (Modifier) avant l'envoi à Yalidine.` : '',
+      tests ? `${tests} commande(s) test exclue(s).` : '',
+      syncNote
+    ].filter(Boolean).join('<br>');
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = '🔄 Actualiser'; }
+}
+
+function recapText() {
+  const s = state; if (!s) return '';
+  const lines = [
+    `🌙 Récap Nidly — ${fmtDay(s.day)}`,
+    `Commandes du jour : ${s.ofDay.length} (confirmées ${s.confirmed.length}, en attente ${s.pendingDay.length}${s.cancelled.length ? `, annulées ${s.cancelled.length}` : ''})`,
+    `Colis Yalidine en préparation : ${s.yalPrep.length}`,
+    `À préparer : Mini ${s.lots.mini} · Standard ${s.lots.standard} · Méga ${s.lots.mega}${s.lots.perso.length ? ` · Perso ${s.lots.perso.map(p => (p.comp ? `${p.comp.XL}-${p.comp.L}-${p.comp.M}` : '?') + (p.qty > 1 ? ` ×${p.qty}` : '')).join(', ')}` : ''}`,
+    `Boîtes : ${s.lots.units.XL} XL · ${s.lots.units.L} L · ${s.lots.units.M} M`,
+    `À relancer par SMS (${s.toRemind.length}) :`,
+    ...s.toRemind.map(o => `${o.customer?.phone || ''} — ${o.customer?.name || ''}`)
+  ];
+  return lines.join('\n');
+}
+
+async function sendReminders() {
+  const list = state?.toRemind || [];
+  if (!list.length) return;
+  const s = SETTINGS || DEFAULT_SETTINGS_CLIENT;
+  const sample = fillTemplate(s.sms_templates?.reminder ?? DEFAULT_SETTINGS_CLIENT.sms_templates.reminder, orderVars(list[0], s));
+  const noPrice = list.filter(orderHasPendingPrice).length;
+  const ok = await confirmDialog({
+    title: `Envoyer le rappel SMS à ${list.length} cliente${list.length > 1 ? 's' : ''} ?`,
+    text: `Les SMS partent de ton téléphone Android (SMSGate en mode Cloud). Exemple pour ${list[0].customer?.name || 'la première'} :\n\n${sample}` +
+      (noPrice ? `\n\n⚠️ ${noPrice} commande(s) avec un lot perso sans prix : le total du SMS ne comptera que la livraison.` : ''),
+    okLabel: `📤 Envoyer (${list.length})`
+  });
+  if (!ok) return;
+  const btn = document.getElementById('btnSms');
+  btn.disabled = true; btn.textContent = `⏳ Envoi… (${list.length})`;
+  try {
+    // Par paquets de 4 : évite le délai maximum de l'hébergeur
+    let okCount = 0; const fails = [];
+    for (let i = 0; i < list.length; i += 4) {
+      const r = await api('/api/sms/bulk-send', { method: 'POST', body: { order_ids: list.slice(i, i + 4).map(o => o.id), kind: 'reminder' } });
+      okCount += r.ok || 0; fails.push(...(r.results || []).filter(x => !x.ok));
+    }
+    showToast(`📱 ${okCount} SMS transmis au téléphone${fails.length ? ` · ${fails.length} échec(s) : ${fails[0].error}` : ''}`, fails.length ? 8000 : 4000);
+  } catch (err) { showToast('❌ ' + err.message, 6000); }
+  finally { btn.disabled = false; btn.textContent = `📱 Envoyer le rappel SMS (${list.length})`; }
+}
+
+document.getElementById('btnRefresh').addEventListener('click', compute);
+document.getElementById('day').addEventListener('change', compute);
+document.getElementById('btnCopy').addEventListener('click', e => copyText(recapText(), e.currentTarget));
+document.getElementById('btnCopyPhones').addEventListener('click', e => copyText((state?.toRemind || []).map(o => o.customer?.phone).join('\n'), e.currentTarget));
+document.getElementById('btnSms').addEventListener('click', sendReminders);
+
+(async function init() {
+  // Avant 6 h du matin, on montre la journée d'hier (récap de la veille au soir)
+  const now = Date.now();
+  document.getElementById('day').value = algiersHour() < 6 ? shiftDay(dayKey(now), -1) : dayKey(now);
+  const s = await loadSettings();
+  cfg = JSON.parse(JSON.stringify(s.calculator || DEFAULT_SETTINGS_CLIENT.calculator));
+  try { SMS_CFG = await api('/api/sms/config'); } catch { SMS_CFG = { configured: false }; }
+  compute();
+})();
+</script>
+</body>
+</html>

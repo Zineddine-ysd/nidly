@@ -448,7 +448,7 @@ function renderOrder(o, term) {
   const g = tracked ? yalGroup(o.yalidine_status) : null;
 
   const itemsHtml = items.map(i =>
-    `<div class="item-row"><span>${hl(i.name, term)} <small style="opacity:.6;">×${esc(i.qty)}</small></span><span>${fmtDA((i.price || 0) * (i.qty || 0))}</span></div>`).join('');
+    `<div class="item-row"><span>${hl(i.name, term)} <small style="opacity:.6;">×${esc(i.qty)}</small></span><span>${isPricePending(i) ? '<b style="color:#C62828;" title="Lot perso commandé sans prix : clique sur Modifier pour mettre le prix des boîtes">Prix à compléter</b>' : fmtDA((i.price || 0) * (i.qty || 0))}</span></div>`).join('');
 
   let yal = '';
   if (tracked) {
@@ -625,10 +625,12 @@ async function bulkSms(orders, btn, kind = 'confirm') {
   const isReminder = kind === 'reminder';
   const sample = fillTemplate(s.sms_templates?.[kind] ?? DEFAULT_SETTINGS_CLIENT.sms_templates[kind], orderVars(list[0], s));
   const notPending = isReminder ? list.filter(o => o.status !== 'pending').length : 0;
+  const noPrice = list.filter(orderHasPendingPrice).length;
   const ok = await confirmDialog({
     title: `Envoyer ${isReminder ? 'le rappel' : 'la confirmation'} par SMS à ${list.length} cliente${list.length > 1 ? 's' : ''} ?`,
     text: `Les SMS partent de ton téléphone Android, un par cliente. Exemple pour ${list[0].customer?.name || 'la première'} :\n\n${sample}` +
       (notPending ? `\n\n${notPending} commande(s) ne sont plus « en attente » : vérifie qu'elles ont bien besoin d'un rappel.` : '') +
+      (noPrice ? `\n\n⚠️ ${noPrice} commande(s) avec un lot perso sans prix : le total du message ne comptera que la livraison. Mets d'abord le prix (Modifier).` : '') +
       `\n\n${list.slice(0, 12).map(o => `• ${o.customer?.name || '—'} — ${o.customer?.phone || ''}`).join('\n')}${list.length > 12 ? `\n… et ${list.length - 12} autre(s)` : ''}`,
     okLabel: `📤 Envoyer (${list.length})`
   });
@@ -653,12 +655,14 @@ async function bulkWa(orders, btn, kind = 'confirm') {
   const already = list.filter(o => WA_STATUS[String(o.id)]?.kind === kind).length;
   const tpl = waTemplateFor(kind);
   const notPending = isReminder ? list.filter(o => o.status !== 'pending').length : 0;
+  const noPrice = list.filter(orderHasPendingPrice).length;
   const ok = await confirmDialog({
     title: `Envoyer ${what} WhatsApp à ${list.length} cliente${list.length > 1 ? 's' : ''} ?`,
     text: (tpl ? `Modèle Meta « ${tpl.name} » (ou le texte de Réglages si la cliente vous a écrit dans les dernières 24 h).`
       : `⚠️ Aucun modèle Meta configuré pour ${what} : seules les clientes qui vous ont écrit dans les dernières 24 h recevront le message. Configure le modèle dans Messages > ⚙️ Modèles API.`) +
       (already ? `\n\n${already} commande(s) ont déjà reçu ce message : elles le recevront une deuxième fois.` : '') +
       (notPending ? `\n\n${notPending} commande(s) ne sont plus « en attente » : vérifie qu'elles ont bien besoin d'un rappel.` : '') +
+      (noPrice ? `\n\n⚠️ ${noPrice} commande(s) avec un lot perso sans prix : le total du message ne comptera que la livraison. Mets d'abord le prix (Modifier).` : '') +
       `\n\n${list.slice(0, 12).map(o => `• ${o.customer?.name || '—'} — ${o.customer?.phone || ''}`).join('\n')}${list.length > 12 ? `\n… et ${list.length - 12} autre(s)` : ''}`,
     okLabel: `📤 Envoyer (${list.length})`
   });

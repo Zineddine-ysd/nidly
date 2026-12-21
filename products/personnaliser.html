@@ -1,68 +1,188 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" dir="ltr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nidly - Bientôt disponible</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nidly — Composer mon lot</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --cream:#FAF7F2; --blush:#F0E0D6; --dusty:#D4A5A0;
+      --terra:#C47B6B; --terra-d:#a8604f; --bark:#7A5C52; --char:#2C2420;
+      --sage:#A8B5A0; --sage-l:#D6E0D2;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--cream);color:var(--char);font-family:'DM Sans',sans-serif;font-weight:300;}
+    [lang="ar"] body{font-family:'Cairo',sans-serif;}
+    nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.2rem;background:rgba(250,247,242,.92);backdrop-filter:blur(18px);border-bottom:1px solid rgba(196,123,107,.15);}
+    .nav-logo{font-family:'Cormorant Garamond',serif;font-size:1.6rem;font-weight:300;letter-spacing:.08em;color:var(--char);text-decoration:none;}
+    .nav-logo span{color:var(--terra);font-style:italic;}
+    .nav-right{display:flex;gap:.6rem;align-items:center;}
+    .nav-back{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--bark);text-decoration:none;padding:.4rem .85rem;border:1px solid rgba(196,123,107,.3);border-radius:2rem;}
+    .lang-toggle{background:white;border:1.5px solid rgba(196,123,107,.3);border-radius:2rem;padding:.25rem .2rem;display:flex;gap:.1rem;}
+    .lang-btn{padding:.25rem .6rem;border-radius:2rem;border:none;background:transparent;font-size:.68rem;font-weight:500;color:var(--bark);cursor:pointer;}
+    .lang-btn.active{background:var(--terra);color:white;}
+    .nav-cart-btn{background:var(--terra);color:white;padding:.4rem .95rem;border-radius:2rem;font-size:.7rem;text-decoration:none;}
 
-<style>
-body{
-    margin:0;
-    min-height:100vh;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    text-align:center;
-    font-family:Arial, sans-serif;
-    background:#faf7f2;
-    color:#2c2420;
-}
+    .wrap{max-width:640px;margin:0 auto;padding:6.5rem 1.2rem 3rem;}
+    .hero{text-align:center;margin-bottom:1.8rem;}
+    .eyebrow{font-size:.67rem;letter-spacing:.22em;text-transform:uppercase;color:var(--terra);margin-bottom:.8rem;}
+    h1{font-family:'Cormorant Garamond',serif;font-size:clamp(2rem,7vw,3rem);font-weight:300;line-height:1.1;margin-bottom:.7rem;}
+    h1 em{color:var(--terra);font-style:italic;}
+    .hero p{font-size:.9rem;color:var(--bark);line-height:1.7;}
 
-.container{
-    max-width:600px;
-    padding:30px;
-}
+    .panel{background:white;border-radius:1.2rem;padding:1.3rem;box-shadow:0 4px 24px rgba(122,92,82,.08);margin-bottom:1.1rem;}
+    .panel h2{font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-weight:400;margin-bottom:.3rem;}
+    .panel-sub{font-size:.8rem;color:var(--bark);margin-bottom:1rem;line-height:1.6;}
+    .presets{display:flex;gap:.5rem;flex-wrap:wrap;}
+    .preset{flex:1;min-width:120px;border:1.5px solid var(--blush);background:var(--cream);border-radius:.8rem;padding:.6rem .5rem;cursor:pointer;font-family:inherit;color:var(--char);font-size:.82rem;}
+    .preset b{display:block;font-weight:500;}
+    .preset small{color:var(--bark);font-size:.7rem;}
+    .preset:hover{border-color:var(--terra);}
 
-h1{
-    font-size:3rem;
-    margin-bottom:20px;
-}
+    .box-row{display:flex;align-items:center;gap:.9rem;padding:.85rem 0;border-bottom:1px solid var(--blush);}
+    .box-row:last-child{border-bottom:none;}
+    .size-tag{width:52px;height:52px;border-radius:.8rem;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:1rem;color:white;background:var(--terra);flex-shrink:0;}
+    .size-tag.l{background:var(--dusty);} .size-tag.m{background:var(--sage);}
+    .box-info{flex:1;}
+    .box-name{font-weight:500;font-size:.92rem;}
+    .box-dim{font-size:.74rem;color:var(--bark);}
+    .stepper{display:flex;align-items:center;gap:.35rem;}
+    .stepper button{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--dusty);background:white;font-size:1.1rem;cursor:pointer;color:var(--char);}
+    .stepper button:hover{background:var(--blush);}
+    .stepper input{width:48px;text-align:center;border:1.5px solid var(--blush);border-radius:.6rem;padding:.4rem .2rem;font-family:inherit;font-size:.95rem;}
 
-span{
-    color:#c47b6b;
-}
-
-p{
-    font-size:1.1rem;
-    line-height:1.8;
-    color:#7a5c52;
-}
-
-.btn{
-    display:inline-block;
-    margin-top:25px;
-    padding:14px 30px;
-    background:#c47b6b;
-    color:white;
-    text-decoration:none;
-    border-radius:999px;
-}
-</style>
+    .recap{background:var(--sage-l);border-radius:1rem;padding:1rem 1.1rem;margin-bottom:1rem;}
+    .recap-line{display:flex;justify-content:space-between;font-size:.86rem;padding:.25rem 0;}
+    .recap-line b{font-weight:500;}
+    .notice{font-size:.8rem;color:var(--bark);line-height:1.6;background:var(--blush);border-radius:.8rem;padding:.75rem .9rem;margin-bottom:1rem;}
+    .btn-add{display:block;width:100%;background:var(--terra);color:white;padding:1rem;border-radius:3rem;border:none;cursor:pointer;font-family:inherit;font-size:.95rem;font-weight:500;box-shadow:0 6px 20px rgba(196,123,107,.3);}
+    .btn-add:hover{background:var(--terra-d);}
+    .btn-add:disabled{opacity:.45;cursor:not-allowed;box-shadow:none;}
+    .btn-add.added{background:#5f7d55;}
+    .err{color:#b3261e;font-size:.78rem;margin-top:.5rem;text-align:center;min-height:1em;}
+  </style>
+  <!-- Meta Pixel -->
+  <script>
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init','994276880442450');fbq('track','PageView');
+  </script>
 </head>
 <body>
+<nav>
+  <a href="../index.html" class="nav-logo">Ni<span>dly</span></a>
+  <div class="nav-right">
+    <a href="nidlylots.html" class="nav-back" data-fr="← Lots" data-ar="← الأطقم">← Lots</a>
+    <div class="lang-toggle">
+      <button class="lang-btn active" type="button" onclick="setLang('fr')">FR</button>
+      <button class="lang-btn" type="button" onclick="setLang('ar')">ع</button>
+    </div>
+    <a href="../cart.html" class="nav-cart-btn" id="cartBtn">🛍 (0)</a>
+  </div>
+</nav>
 
-<div class="container">
-    <h1>Revenez <span>plus tard</span></h1>
+<div class="wrap">
+  <div class="hero">
+    <div class="eyebrow" data-fr="Lot sur mesure" data-ar="طرد حسب الطلب">Lot sur mesure</div>
+    <h1 data-fr="Compose <em>ton lot</em>" data-ar="كوّن <em>طردك</em>">Compose <em>ton lot</em></h1>
+    <p data-fr="Choisis le nombre de boîtes XL, L et M dont tu as besoin pour tes tiroirs." data-ar="اختر عدد الصناديق XL و L و M التي تحتاجها لأدراجك.">Choisis le nombre de boîtes XL, L et M dont tu as besoin pour tes tiroirs.</p>
+  </div>
 
-    <p>
-        Le site est actuellement en cours de configuration.
-        Nous finalisons les derniers détails et serons bientôt en ligne.
-    </p>
+  <div class="panel">
+    <h2 data-fr="Partir d'un lot" data-ar="ابدأ من طرد جاهز">Partir d'un lot</h2>
+    <p class="panel-sub" data-fr="Optionnel : remplit les quantités, tu peux ensuite les changer." data-ar="اختياري: يملأ الكميات، ويمكنك تغييرها بعد ذلك.">Optionnel : remplit les quantités, tu peux ensuite les changer.</p>
+    <div class="presets">
+      <button class="preset" type="button" onclick="preset(1,2,3)"><b>Mini</b><small>1 XL · 2 L · 3 M</small></button>
+      <button class="preset" type="button" onclick="preset(2,4,5)"><b>Standard</b><small>2 XL · 4 L · 5 M</small></button>
+      <button class="preset" type="button" onclick="preset(4,8,10)"><b data-fr="Méga" data-ar="ميغا">Méga</b><small>4 XL · 8 L · 10 M</small></button>
+    </div>
+  </div>
 
-    <a href="javascript:location.reload()" class="btn">
-        Réessayer
-    </a>
+  <div class="panel">
+    <h2 data-fr="Tes boîtes" data-ar="صناديقك">Tes boîtes</h2>
+    <div class="box-row">
+      <div class="size-tag">XL</div>
+      <div class="box-info"><div class="box-name" data-fr="Grande boîte" data-ar="صندوق كبير">Grande boîte</div><div class="box-dim">19 × 14 cm</div></div>
+      <div class="stepper"><button type="button" onclick="step('XL',-1)">−</button><input type="number" id="qXL" min="0" max="99" value="0" inputmode="numeric" oninput="fix('XL')"><button type="button" onclick="step('XL',1)">+</button></div>
+    </div>
+    <div class="box-row">
+      <div class="size-tag l">L</div>
+      <div class="box-info"><div class="box-name" data-fr="Boîte longue" data-ar="صندوق طويل">Boîte longue</div><div class="box-dim">19 × 8 cm</div></div>
+      <div class="stepper"><button type="button" onclick="step('L',-1)">−</button><input type="number" id="qL" min="0" max="99" value="0" inputmode="numeric" oninput="fix('L')"><button type="button" onclick="step('L',1)">+</button></div>
+    </div>
+    <div class="box-row">
+      <div class="size-tag m">M</div>
+      <div class="box-info"><div class="box-name" data-fr="Petite boîte" data-ar="صندوق صغير">Petite boîte</div><div class="box-dim">10 × 10 cm</div></div>
+      <div class="stepper"><button type="button" onclick="step('M',-1)">−</button><input type="number" id="qM" min="0" max="99" value="0" inputmode="numeric" oninput="fix('M')"><button type="button" onclick="step('M',1)">+</button></div>
+    </div>
+  </div>
+
+  <div class="recap" id="recap"></div>
+  <div class="notice" data-fr="💬 Le prix de ton lot personnalisé te sera communiqué lors de la confirmation de commande. Les frais de livraison s'affichent dans le panier, selon ta wilaya." data-ar="💬 سنرسل لك سعر طردك المخصص عند تأكيد الطلب. تظهر تكاليف التوصيل في السلة حسب ولايتك.">💬 Le prix de ton lot personnalisé te sera communiqué lors de la confirmation de commande. Les frais de livraison s'affichent dans le panier, selon ta wilaya.</div>
+  <button class="btn-add" id="btnAdd" type="button" onclick="addToCart()" data-fr="🛍 Ajouter au panier" data-ar="🛍 أضف إلى السلة">🛍 Ajouter au panier</button>
+  <div class="err" id="err"></div>
 </div>
 
+<script>
+// Les boîtes du lot perso n'ont pas de prix sur le site : la boutique le donne à la confirmation.
+// La composition est écrite dans le nom (« Lot Perso 4-10-16 (XL-L-M) ») : c'est ce que lisent
+// l'admin (récap, préparation) et la désignation Yalidine.
+const IMG = 'https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/boiteslot11.jpg';
+const MAX = 99;
+const q = { XL: 0, L: 0, M: 0 };
+let currentLang = localStorage.getItem('nidly_lang') || 'fr';
+
+function getCart() { try { return JSON.parse(localStorage.getItem('nidly_cart') || '[]'); } catch { return []; } }
+function updateCartCount() {
+  const n = getCart().reduce((s, i) => s + (i.qty || 1), 0);
+  document.getElementById('cartBtn').textContent = `🛍 ${currentLang === 'ar' ? 'السلة' : 'Panier'} (${n})`;
+}
+function clamp(v) { v = parseInt(v, 10); return Number.isFinite(v) ? Math.max(0, Math.min(MAX, v)) : 0; }
+function step(k, d) { q[k] = clamp(q[k] + d); render(); }
+function fix(k) { q[k] = clamp(document.getElementById('q' + k).value); render(false); }
+function preset(xl, l, m) { q.XL = xl; q.L = l; q.M = m; render(); }
+
+function render(syncInputs = true) {
+  if (syncInputs) for (const k of ['XL', 'L', 'M']) document.getElementById('q' + k).value = q[k];
+  const total = q.XL + q.L + q.M;
+  const ar = currentLang === 'ar';
+  document.getElementById('recap').innerHTML = `
+    <div class="recap-line"><span>${ar ? 'التركيبة (XL-L-M)' : 'Composition (XL-L-M)'}</span><b>${q.XL}-${q.L}-${q.M}</b></div>
+    <div class="recap-line"><span>${ar ? 'عدد الصناديق' : 'Nombre de boîtes'}</span><b>${total}</b></div>
+    <div class="recap-line"><span>${ar ? 'السعر' : 'Prix'}</span><b>${ar ? 'عند التأكيد' : 'à la confirmation'}</b></div>`;
+  document.getElementById('btnAdd').disabled = total === 0;
+  document.getElementById('err').textContent = '';
+}
+
+function addToCart() {
+  const total = q.XL + q.L + q.M;
+  if (!total) { document.getElementById('err').textContent = currentLang === 'ar' ? 'اختر صندوقاً واحداً على الأقل' : 'Choisis au moins une boîte'; return; }
+  const comp = `${q.XL}-${q.L}-${q.M}`;
+  const id = `lot-perso-${comp}`;
+  const cart = getCart();
+  const existing = cart.find(i => i.id === id);
+  if (existing) existing.qty += 1;
+  else cart.push({ id, name: `Lot Perso ${comp} (XL-L-M)`, price: 0, qty: 1, img: IMG, type: 'nidly', price_pending: true });
+  localStorage.setItem('nidly_cart', JSON.stringify(cart));
+  try { fbq('track', 'AddToCart', { content_name: 'Lot Perso', currency: 'DZD', value: 0 }); } catch (e) {}
+  updateCartCount();
+  const btn = document.getElementById('btnAdd');
+  btn.classList.add('added');
+  btn.textContent = currentLang === 'ar' ? '✓ أضيف!' : '✓ Ajouté !';
+  setTimeout(() => { location.href = '../cart.html'; }, 800);
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('nidly_lang', lang);
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.textContent.trim() === (lang === 'fr' ? 'FR' : 'ع')));
+  document.querySelectorAll('[data-fr]').forEach(el => { const t = el.getAttribute('data-' + lang); if (t) el.innerHTML = t; });
+  updateCartCount();
+  render();
+}
+setLang(currentLang);
+</script>
 </body>
 </html>

@@ -762,6 +762,9 @@ fbq('track', 'PageView');
 
   let WILAYAS      = [];
   let subtotal     = 0;
+  // Lot personnalisé : le prix des boîtes est donné par la boutique à la confirmation
+  function isPricePending(item) { return /lot\s*perso/i.test(String(item?.name || '')) && !(Number(item?.price) > 0); }
+  function cartHasPending() { return getCart().some(isPricePending); }
   let shippingPrice = 0;
   let currentLang  = localStorage.getItem('nidly_lang') || 'fr';
 
@@ -776,10 +779,11 @@ fbq('track', 'PageView');
   function buildWAMessage(name, items, total, baridimob) {
     const greeting = getGreeting(currentLang);
     const itemsText = items.map(i => `- ${i.name} x${i.qty}`).join('\n');
+    const pending = items.some(isPricePending);
     if (currentLang === 'ar') {
-      return `${greeting}،\n\nلقد أتممت طلبي تحت الاسم: ${name}\n\nتفاصيل الطلب:\n${itemsText}\n\nالمجموع: ${total} DA\n\n${baridimob ? 'أرغب في الدفع عبر بريدي موب.\n\n' : ''}أؤكد طلبي بنسبة 100% وسأكون متاحاً عند اتصال مندوب Yalidine.`;
+      return `${greeting}،\n\nلقد أتممت طلبي تحت الاسم: ${name}\n\nتفاصيل الطلب:\n${itemsText}\n\nالمجموع: ${total} DA${pending ? ' (+ سعر الطرد المخصص عند التأكيد)' : ''}\n\n${baridimob ? 'أرغب في الدفع عبر بريدي موب.\n\n' : ''}أؤكد طلبي بنسبة 100% وسأكون متاحاً عند اتصال مندوب Yalidine.`;
     }
-    return `${greeting},\n\nJ'ai passé une commande sous le nom : ${name}\n\nDetail de la commande :\n${itemsText}\n\nTotal : ${total} DA\n\n${baridimob ? 'Je souhaite payer avec BaridiMob.\n\n' : ''}Je confirme ma commande a 100% et serai disponible lors de l'appel du livreur Yalidine.`;
+    return `${greeting},\n\nJ'ai passé une commande sous le nom : ${name}\n\nDetail de la commande :\n${itemsText}\n\nTotal : ${total} DA${pending ? ' (+ prix du lot personnalise, communique a la confirmation)' : ''}\n\n${baridimob ? 'Je souhaite payer avec BaridiMob.\n\n' : ''}Je confirme ma commande a 100% et serai disponible lors de l'appel du livreur Yalidine.`;
   }
 
   function updateSecureNote() {
@@ -818,6 +822,10 @@ fbq('track', 'PageView');
       phoneCheckNote: "Assurez-vous que ce numéro est actif et reçoit des appels — le livreur vous contactera dessus.",
       secureNote: '🔒 Paiement à la livraison — aucun risque',
       secureNoteBaridi: '💳 Paiement BaridiMob — nous vous envoyons les infos par WhatsApp ou SMS',
+      pricePending: 'Prix à la confirmation',
+      persoLine: 'Lot personnalisé',
+      persoNote: 'Le prix de votre lot personnalisé vous sera communiqué lors de la confirmation de commande.',
+      totalPlus: '+ lot perso',
       removeTitle: 'Retirer',
       continueShop: '← Voir les boîtes de rangement',
       sending: 'Envoi en cours...',
@@ -851,6 +859,10 @@ fbq('track', 'PageView');
       phoneCheckNote: 'تأكد أن هذا الرقم نشط ويستقبل المكالمات — سيتصل بك المندوب على هذا الرقم.',
       secureNote: '🔒 الدفع عند الاستلام — بدون أي مخاطرة',
       secureNoteBaridi: '💳 الدفع عبر بريدي موب — نرسل لك المعلومات عبر واتساب أو SMS',
+      pricePending: 'السعر عند التأكيد',
+      persoLine: 'الطرد المخصص',
+      persoNote: 'سنرسل لك سعر طردك المخصص عند تأكيد الطلب.',
+      totalPlus: '+ الطرد المخصص',
       removeTitle: 'حذف',
       continueShop: 'عرض صناديق التنظيم ←',
       sending: 'جارٍ الإرسال...',
@@ -910,10 +922,14 @@ fbq('track', 'PageView');
     if (!el) return;
     const shipping = shippingPrice > 0 ? shippingPrice.toLocaleString('fr-DZ') + ' DA' : '—';
     const total = subtotal + shippingPrice;
+    const pending = cartHasPending();
+    const onlyPending = pending && subtotal === 0;
     el.innerHTML = `
-      <div class="summary-line"><span>${t('subtotal')}</span><span>${subtotal.toLocaleString('fr-DZ')} DA</span></div>
+      ${onlyPending ? '' : `<div class="summary-line"><span>${t('subtotal')}</span><span>${subtotal.toLocaleString('fr-DZ')} DA</span></div>`}
+      ${pending ? `<div class="summary-line"><span>${t('persoLine')}</span><span>${t('pricePending')}</span></div>` : ''}
       <div class="summary-line"><span>${t('shipping')}</span><span>${shipping}</span></div>
-      <div class="summary-line total"><span>${t('total')}</span><span>${total.toLocaleString('fr-DZ')} DA</span></div>`;
+      <div class="summary-line total"><span>${t('total')}</span><span>${total.toLocaleString('fr-DZ')} DA${pending ? ` <small style="font-size:.7em;opacity:.75;">${t('totalPlus')}</small>` : ''}</span></div>
+      ${pending ? `<p style="font-size:.78rem;opacity:.8;margin-top:.5rem;line-height:1.5;">${t('persoNote')}</p>` : ''}`;
   }
 
   // ── WILAYAS ──
@@ -1128,7 +1144,7 @@ fbq('track', 'PageView');
               <button class="qty-btn" onclick="changeQty('${item.id}',1)" title="+">+</button>
             </div>
           </div>
-          <span class="cart-item-price">${lineTotal.toLocaleString('fr-DZ')} DA</span>
+          <span class="cart-item-price">${isPricePending(item) ? `<small>${t('pricePending')}</small>` : `${lineTotal.toLocaleString('fr-DZ')} DA`}</span>
           <button class="cart-item-remove" onclick="removeFromCart('${item.id}')" title="${t('removeTitle')}">✕</button>
         </div>`;
     }).join('');
