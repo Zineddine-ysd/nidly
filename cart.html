@@ -346,11 +346,28 @@ html[dir="rtl"] .form-row select { background-position: left .9rem center; paddi
 .shipping-option-item:has(input:checked) {
   border-color: var(--terra); background: rgba(196,123,107,.04);
 }
-.shipping-option-item input[type="radio"],
-.shipping-option-item input[type="checkbox"] {
+/* .form-row label / .form-row input ne doivent pas s'appliquer aux choix de livraison
+   (sinon texte en majuscules et boutons ronds invisibles) */
+.form-row label.shipping-option-item {
+  display: flex; text-transform: none; letter-spacing: 0;
+  font-size: .88rem; font-weight: 400; margin-bottom: 0; color: var(--char);
+}
+.form-row .shipping-option-item input[type="radio"] {
   width: 16px; height: 16px; min-width: 16px;
   accent-color: var(--terra); cursor: pointer; margin: 0;
   border: none; padding: 0; background: transparent; box-shadow: none;
+  appearance: auto; -webkit-appearance: auto;
+}
+/* Petite case facultative « payer avec BaridiMob », sous le bouton Valider */
+.baridi-check {
+  display: flex; align-items: center; justify-content: center; gap: .45rem;
+  margin-top: .8rem; font-size: .78rem; color: var(--bark); cursor: pointer;
+  text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.baridi-check input[type="checkbox"] {
+  width: 15px; height: 15px; min-width: 15px; margin: 0;
+  accent-color: var(--terra); cursor: pointer;
+  appearance: auto; -webkit-appearance: auto;
 }
 .ship-label-main { font-size: .85rem; color: var(--char); font-weight: 400; }
 .ship-label-sub { font-size: .7rem; color: var(--bark); opacity: .65; margin-top: .05rem; }
@@ -381,8 +398,8 @@ html[dir="rtl"] .form-row select { background-position: left .9rem center; paddi
 .btn-order:disabled { opacity: .65; cursor: not-allowed; transform: none; }
 .secure-note {
   display: flex; align-items: center; justify-content: center; gap: .4rem;
-  font-size: .68rem; color: var(--bark); opacity: .55;
-  margin-top: .75rem; text-align: center;
+  font-size: .85rem; font-weight: 500; color: var(--char);
+  margin-top: .4rem; text-align: center;
 }
 
 /* ── EMPTY CART ── */
@@ -695,21 +712,16 @@ fbq('track', 'PageView');
             <input type="text" name="notes" placeholder="Code porte, heure préférée, remarques...">
           </div>
 
-          <div class="form-row">
-            <label class="shipping-option-item" id="baridiOption">
-              <input type="checkbox" name="pay_baridimob" id="payBaridimob" value="1">
-              <div>
-                <div class="ship-label-main" data-fr="💳 Je souhaite payer avec BaridiMob" data-ar="💳 أرغب في الدفع عبر بريدي موب">💳 Je souhaite payer avec BaridiMob</div>
-                <div class="ship-label-sub" data-fr="Facultatif — nous vous envoyons les infos pour payer par WhatsApp ou SMS." data-ar="اختياري — نرسل لك معلومات الدفع عبر واتساب أو SMS.">Facultatif — nous vous envoyons les infos pour payer par WhatsApp ou SMS.</div>
-              </div>
-            </label>
+          <div class="secure-note" id="secureNote">
+            🔒 Paiement à la livraison — aucun risque
           </div>
 
           <button type="submit" class="btn-order" id="submitBtn" data-fr="Valider ma commande" data-ar="تأكيد طلبي">Valider ma commande</button>
 
-          <div class="secure-note" id="secureNote">
-            🔒 Paiement à la livraison — aucun risque
-          </div>
+          <label class="baridi-check" id="baridiOption">
+            <input type="checkbox" name="pay_baridimob" id="payBaridimob" value="1">
+            <span data-fr="Je préfère payer avec BaridiMob (facultatif)" data-ar="أفضّل الدفع عبر بريدي موب (اختياري)">Je préfère payer avec BaridiMob (facultatif)</span>
+          </label>
 
         </div>
       </form>
