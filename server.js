@@ -10,6 +10,8 @@ const multer = require('multer');
 const sharp = require('sharp');
 const compression = require('compression');
 const supabase = require('./config/supabase'); // charge aussi le .env (dotenv)
+const { clientIp, createLimiter, limitByIp, tooMany } = require('./server/protection');
+const { priceItems } = require('./server/pricing');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -676,6 +678,9 @@ const BARIDIMOB_NOTE = '💳 Paiement BaridiMob';
 const BARIDIMOB_PAID_NOTE = '✅ Payé par BaridiMob';
 const PAYMENT_NOTE_RE = /^(💳 Paiement BaridiMob|✅ Payé par BaridiMob)( — )?/;
 function normPaymentMethod(v) { return PAYMENT_METHODS.includes(v) ? v : 'cod'; }
+// Depuis le site, la cliente choisit seulement « à la livraison » ou « BaridiMob ».
+// « Payé » (colis à 0 DA) ne peut venir que de l'admin.
+function publicPaymentMethod(v) { return v === 'baridimob' ? 'baridimob' : 'cod'; }
 function orderPaymentMethod(o) {
   if (o.payment_method) return normPaymentMethod(o.payment_method);
   const n = String(o.notes || '');
@@ -932,6 +937,9 @@ async function buildParcelPayload(row, opts = {}, { forUpdate = false } = {}) {
   // Tant qu'il est à 0 DA, on bloque l'envoi pour ne pas créer un colis à encaisser 0 DA.
   if (!hasPriceOpt && !paid && items.some(isPricePendingItem)) {
     throw userError('Prix du lot perso à compléter : clique sur « Modifier » et mets le prix des boîtes avant l\'envoi à Yalidine.');
+  }
+  if (!hasPriceOpt && !paid && items.some(i => i.to_check)) {
+    throw userError('Article à vérifier : il n\'est pas dans ton catalogue. Clique sur « Modifier », vérifie l\'article et le prix, puis « Enregistrer » avant l\'envoi à Yalidine.');
   }
   const price = Math.max(0, Math.round(hasPriceOpt ? Number(opts.price) : (paid ? 0 : total - shipping)));
 
@@ -1368,9 +1376,16 @@ app.delete('/api/lots/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── API Auth Admin ─────────────────────────────────────────────────────────
+// 10 mots de passe faux par IP en 15 minutes ; une connexion réussie remet à zéro
+const loginLimiter = createLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) return res.status(400).json({ message: 'Email et mot de passe requis' });
+  if (typeof email !== 'string' || typeof password !== 'string') return res.status(400).json({ message: 'Email et mot de passe invalides' });
+  const ip = clientIp(req);
+  const wait = loginLimiter.blockedFor(ip);
+  if (wait) return tooMany(res, wait, 'Trop de mots de passe faux.');
+  loginLimiter.hit(ip); // compté avant la vérification : des essais envoyés en même temps comptent tous
   if (supabase) {
     try {
       const { data, error } = await supabase
@@ -1379,6 +1394,7 @@ app.post('/api/auth/login', async (req, res) => {
       const isValid = await bcrypt.compare(password, data.password_hash);
       if (isValid) {
         const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
+        loginLimiter.reset(ip);
         return res.json({ token });
       }
       return res.status(401).json({ message: 'Identifiants incorrects' });
@@ -1388,16 +1404,44 @@ app.post('/api/auth/login', async (req, res) => {
   const fallbackAdmin = adminsFallback.find(a => a.email === email);
   if (fallbackAdmin && await bcrypt.compare(password, fallbackAdmin.password_hash)) {
     const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
+    loginLimiter.reset(ip);
     return res.json({ token });
   }
   res.status(401).json({ message: 'Identifiants incorrects' });
 });
 
-function authMiddleware(req, res, next) {
+// Le compte existe-t-il encore ? Relu en base au plus une fois par minute, pour qu'un
+// admin supprimé perde son accès tout de suite au lieu de garder sa session 7 jours.
+const adminSeen = new Map(); // email → { ok, exp }
+async function adminExists(email) {
+  if (!email) return false;
+  if (!supabase) return adminsFallback.some(a => a.email === email);
+  const hit = adminSeen.get(email);
+  if (hit && hit.exp > Date.now()) return hit.ok;
+  const { data, error } = await supabase.from('admins').select('email').eq('email', email).limit(1);
+  if (error) {
+    // Base injoignable : on ne met personne dehors pour ça, la session signée reste valable
+    console.warn('⚠️  Vérification du compte admin impossible :', error.message);
+    return true;
+  }
+  const ok = !!data?.length;
+  adminSeen.set(email, { ok, exp: Date.now() + 60000 });
+  return ok;
+}
+async function readAdmin(req) {
   const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith('Bearer ')) return res.status(401).json({ message: 'Token manquant' });
-  try { req.user = jwt.verify(auth.slice(7), JWT_SECRET); next(); }
-  catch { res.status(401).json({ message: 'Token invalide' }); }
+  if (!auth || !auth.startsWith('Bearer ')) return { message: 'Token manquant' };
+  let user;
+  try { user = jwt.verify(auth.slice(7), JWT_SECRET); } catch { return { message: 'Token invalide' }; }
+  let ok = true;
+  try { ok = await adminExists(user.email); } catch (e) { console.warn('⚠️  Vérification du compte admin impossible :', e.message); }
+  return ok ? { user } : { message: 'Ce compte admin n\'existe plus' };
+}
+async function authMiddleware(req, res, next) {
+  const { user, message } = await readAdmin(req);
+  if (!user) return res.status(401).json({ message });
+  req.user = user;
+  next();
 }
 
 // ─── API Admins ─────────────────────────────────────────────────────────────
@@ -1427,6 +1471,7 @@ app.post('/api/admins', authMiddleware, async (req, res) => {
       if (existing) return res.status(409).json({ message: 'Cet email est déjà utilisé' });
       const { data, error } = await supabase.from('admins').insert({ email, password_hash }).select().single();
       if (error) throw error;
+      adminSeen.delete(email);
       const { password_hash: _drop, ...safe } = data;
       return res.status(201).json(safe);
     }
@@ -1447,6 +1492,7 @@ app.delete('/api/admins/:email', authMiddleware, async (req, res) => {
       if ((count || 0) <= 1) return res.status(400).json({ message: 'Impossible de supprimer le dernier admin' });
       const { error } = await supabase.from('admins').delete().eq('email', email);
       if (error) throw error;
+      adminSeen.delete(email);
       return res.json({ deleted: true });
     }
     if (adminsFallback.length <= 1) return res.status(400).json({ message: 'Impossible de supprimer le dernier admin' });
@@ -1604,7 +1650,8 @@ app.post('/api/orders/bulk-status', authMiddleware, async (req, res) => {
 // ─── API Confirmation client (PUBLIQUE, sans auth) ───────────────────────────
 // Déclenchée quand le client clique sur "Envoyer la confirmation" WhatsApp/Viber
 // dans cart.html. Volontairement limitée : ne fait QUE pending → confirmed.
-app.post('/api/orders/:id/confirm', async (req, res) => {
+const confirmLimiter = createLimiter({ max: 60, windowMs: 10 * 60 * 1000 });
+app.post('/api/orders/:id/confirm', limitByIp(confirmLimiter, 'Trop de demandes.'), async (req, res) => {
   try {
     const row = await dbGetOrderRow(req.params.id);
     if (!row) return res.status(404).json({ message: 'Commande introuvable' });
@@ -1626,16 +1673,76 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── API Création commande (Front + admin) ──────────────────────────────────
+// Catalogue de la boutique, ou null si la base ne répond pas
+async function loadCatalog() {
+  if (!supabase) return [...lotsFallback, ...productsFallback];
+  const [lots, products] = await Promise.all([
+    supabase.from('product_lots').select('id, name, price'),
+    supabase.from('products').select('id, name, price')
+  ]);
+  if (lots.error || products.error) {
+    console.warn('⚠️  Catalogue illisible :', (lots.error || products.error).message);
+    return null;
+  }
+  return [...(lots.data || []), ...(products.data || [])];
+}
+// Prix de livraison affiché au panier (même calcul que getPrixYalidine dans cart.html).
+// null si Yalidine ne répond pas vite : la commande passe quand même.
+const CART_FROM_WILAYA_ID = 6; // = FROM_WILAYA_ID de cart.html
+async function cartShippingPrice(wilayaId, communeId, type) {
+  if (!wilayaId || !communeId || !yalidineConfigured()) return null;
+  try {
+    const fees = await Promise.race([getFees(CART_FROM_WILAYA_ID, wilayaId), sleep(3000).then(() => null)]);
+    const e = fees?.per_commune?.[String(communeId)];
+    if (!e) return null;
+    const p = type === 'maison' ? (e.express_home || e.economic_home) : (e.express_desk || e.economic_desk);
+    return Number(p) > 0 ? Math.round(Number(p)) : null;
+  } catch { return null; }
+}
+const orderIpLimiter = createLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
+const orderPhoneLimiter = createLimiter({ max: 6, windowMs: 60 * 60 * 1000 });
+
 app.post('/api/orders', async (req, res) => {
+  // Avec une connexion admin : prix, articles et paiement libres. Sans : commande du site, tout est vérifié.
+  let isAdmin = false;
+  if (req.headers.authorization) {
+    const { user, message } = await readAdmin(req);
+    if (!user) return res.status(401).json({ message });
+    isAdmin = true;
+  }
   const b = req.body || {};
-  const items = sanitizeItems(b.items);
+  let items = sanitizeItems(b.items);
   if (!items.length) return res.status(400).json({ message: 'Panier vide' });
   const name = strOrNull(b.customer?.name, 120);
   const phone = strOrNull(b.customer?.phone, 40);
   if (!name || !phone) return res.status(400).json({ message: 'Nom et téléphone requis' });
-  const shippingPrice = Math.max(0, Math.round(Number(b.shipping_price) || 0));
+  let shippingPrice = Math.max(0, Math.round(Number(b.shipping_price) || 0));
   const shippingType = b.shipping_type === 'maison' ? 'maison' : 'desk';
+  let notes = strOrNull(b.notes, 1000);
+  if (!isAdmin) {
+    const ip = clientIp(req);
+    const phoneKey = toLocalPhone(phone);
+    const wait = Math.max(orderIpLimiter.blockedFor(ip), orderPhoneLimiter.blockedFor(phoneKey));
+    if (wait) return tooMany(res, wait, 'Trop de commandes envoyées.');
+    orderIpLimiter.hit(ip);
+    orderPhoneLimiter.hit(phoneKey);
+  }
   try {
+    if (!isAdmin) {
+      const [catalog, fee] = await Promise.all([
+        loadCatalog().catch(() => null),
+        cartShippingPrice(toInt(b.wilaya_id), toInt(b.commune_id), shippingType)
+      ]);
+      const checked = priceItems(items, catalog);
+      items = checked.items;
+      if (fee !== null && fee !== shippingPrice) {
+        checked.notes.push(`livraison corrigée (${shippingPrice} → ${fee} DA)`);
+        shippingPrice = fee;
+      }
+      // La mention « Payé par BaridiMob » dans les notes est réservée à l'admin
+      while (notes && PAYMENT_NOTE_RE.test(notes)) notes = strOrNull(notes.replace(PAYMENT_NOTE_RE, ''), 1000);
+      if (checked.notes.length) notes = `⚠️ Contrôle du site : ${checked.notes.join(' ; ')}`.slice(0, 700) + (notes ? ` — Note de la cliente : ${notes}` : '');
+    }
     const row = await dbInsertOrderRow({
       status: 'pending',
       customer_name: name,
@@ -1651,8 +1758,8 @@ app.post('/api/orders', async (req, res) => {
       shipping_type: shippingType,
       total_amount: itemsSubtotal(items) + shippingPrice,
       items,
-      notes: strOrNull(b.notes, 1000),
-      payment_method: normPaymentMethod(b.payment_method)
+      notes,
+      payment_method: isAdmin ? normPaymentMethod(b.payment_method) : publicPaymentMethod(b.payment_method)
     });
     const order = rowToOrder(row);
     // Notification push sur les appareils de l'admin (commandes BaridiMob seulement)
@@ -1668,8 +1775,12 @@ app.post('/api/orders', async (req, res) => {
 // ─── API Yalidine ─────────────────────────────────────────────────────────────
 // ──────────────────────────────────────────────────────────────────────────────
 
+// Routes publiques du panier : elles consomment le quota Yalidine quand le cache est vide
+const refLimit = limitByIp(createLimiter({ max: 600, windowMs: 10 * 60 * 1000 }), 'Trop de demandes.');
+const validWilaya = (id) => id > 0 && id <= 99;
+
 // GET /api/yalidine/wilayas — wilayas Yalidine triées A→Z (en cache)
-app.get('/api/yalidine/wilayas', async (req, res) => {
+app.get('/api/yalidine/wilayas', refLimit, async (req, res) => {
   try {
     const list = await getWilayas();
     res.json({ data: list, total_data: list.length, has_more: false });
@@ -1679,9 +1790,9 @@ app.get('/api/yalidine/wilayas', async (req, res) => {
 });
 
 // GET /api/yalidine/communes/:wilaya_id — communes triées A→Z (en cache)
-app.get('/api/yalidine/communes/:wilaya_id', async (req, res) => {
+app.get('/api/yalidine/communes/:wilaya_id', refLimit, async (req, res) => {
   const wid = toInt(req.params.wilaya_id);
-  if (!wid) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
+  if (!validWilaya(wid)) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
   try {
     const list = await getCommunes(wid);
     res.json({ data: list, total_data: list.length, has_more: false });
@@ -1691,9 +1802,9 @@ app.get('/api/yalidine/communes/:wilaya_id', async (req, res) => {
 });
 
 // GET /api/yalidine/centers?wilaya_id=X — bureaux stop desk triés A→Z (en cache)
-app.get('/api/yalidine/centers', async (req, res) => {
+app.get('/api/yalidine/centers', refLimit, async (req, res) => {
   const wid = req.query.wilaya_id ? toInt(req.query.wilaya_id) : null;
-  if (req.query.wilaya_id && !wid) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
+  if (req.query.wilaya_id && !validWilaya(wid)) return res.status(400).json({ message: 'wilaya_id invalide', data: [] });
   try {
     const list = await getCenters(wid);
     res.json({ data: list, total_data: list.length, has_more: false });
@@ -1703,10 +1814,11 @@ app.get('/api/yalidine/centers', async (req, res) => {
 });
 
 // GET /api/yalidine/fees — tarifs entre wilayas (en cache)
-app.get('/api/yalidine/fees', async (req, res) => {
+app.get('/api/yalidine/fees', refLimit, async (req, res) => {
   const from = toInt(req.query.from_wilaya_id) || YALIDINE_FROM_WILAYA_ID;
   const to = toInt(req.query.to_wilaya_id);
   if (!to) return res.status(400).json({ message: 'to_wilaya_id requis' });
+  if (!validWilaya(from) || !validWilaya(to)) return res.status(400).json({ message: 'wilaya_id invalide' });
   try {
     res.json(await getFees(from, to));
   } catch (err) {

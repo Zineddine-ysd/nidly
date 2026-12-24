@@ -1252,12 +1252,14 @@ fbq('track', 'PageView');
       if (res.ok) {
         const createdOrder = await res.json();
         const createdOrderId = createdOrder.id;
+        // Le serveur recalcule les prix : c'est son total qui compte
+        const finalTotal = Number(createdOrder.total_amount) || totalAmount;
 
-        try { fbq('track', 'Purchase', { value: totalAmount, currency: 'DZD' }); } catch(e) {}
+        try { fbq('track', 'Purchase', { value: finalTotal, currency: 'DZD' }); } catch(e) {}
         localStorage.removeItem('nidly_cart');
         updateNavCount();
 
-        const waMsg = buildWAMessage(customer.name, items, totalAmount, payBaridimob);
+        const waMsg = buildWAMessage(customer.name, items, finalTotal, payBaridimob);
         const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waMsg)}`;
         const viberUrl = `viber://chat?number=%2B${WHATSAPP_NUMBER}&text=${encodeURIComponent(waMsg)}`;
 

@@ -448,7 +448,7 @@ function renderOrder(o, term) {
   const g = tracked ? yalGroup(o.yalidine_status) : null;
 
   const itemsHtml = items.map(i =>
-    `<div class="item-row"><span>${hl(i.name, term)} <small style="opacity:.6;">×${esc(i.qty)}</small></span><span>${isPricePending(i) ? '<b style="color:#C62828;" title="Lot perso commandé sans prix : clique sur Modifier pour mettre le prix des boîtes">Prix à compléter</b>' : fmtDA((i.price || 0) * (i.qty || 0))}</span></div>`).join('');
+    `<div class="item-row"><span>${hl(i.name, term)} <small style="opacity:.6;">×${esc(i.qty)}</small>${i.to_check ? ' <b style="color:#C62828;" title="Article absent du catalogue : clique sur Modifier, vérifie l\'article et le prix, puis Enregistrer">⚠️ À vérifier</b>' : ''}</span><span>${isPricePending(i) ? '<b style="color:#C62828;" title="Lot perso commandé sans prix : clique sur Modifier pour mettre le prix des boîtes">Prix à compléter</b>' : fmtDA((i.price || 0) * (i.qty || 0))}</span></div>`).join('');
 
   let yal = '';
   if (tracked) {

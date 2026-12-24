@@ -349,6 +349,10 @@ function renderStatusBars(byStatus) {
 }
 
 // ── Horizontal bar lists (top produits / wilayas) ────────────────────────────
+// Les noms viennent des commandes du site : toujours affichés comme du texte
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 function renderHBars(containerId, items, color, unitLabel) {
   const container = document.getElementById(containerId);
   if (!items.length) {
@@ -361,9 +365,9 @@ function renderHBars(containerId, items, color, unitLabel) {
     const tooltip = item.extra ? `${item.value} ${unitLabel} · ${item.extra}` : `${item.value} ${unitLabel}`;
     return `
       <div class="hbar-row">
-        <div class="hbar-name" title="${item.name}">${item.name}</div>
+        <div class="hbar-name" title="${esc(item.name)}">${esc(item.name)}</div>
         <div class="hbar-track">
-          <div class="hbar-fill" style="width:${pct}%; background:${color};" title="${item.name} — ${tooltip}"></div>
+          <div class="hbar-fill" style="width:${pct}%; background:${color};" title="${esc(item.name)} — ${esc(tooltip)}"></div>
           <div class="hbar-val" style="left:calc(${pct}% + 8px);">${item.value.toLocaleString('fr-FR')}</div>
         </div>
       </div>`;
