@@ -15,7 +15,7 @@ const { priceItems } = require('./server/pricing');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const JWT_SECRET = process.env.JWT_SECRET || 'nidly-secret-change-en-prod';
+const { getAdminKey } = require('./server/admin-key')(supabase);
 
 // ─── Config Yalidine ───────────────────────────────────────────────────────────
 const YALIDINE_API_ID       = process.env.YALIDINE_API_ID    || '';
@@ -1393,7 +1393,7 @@ app.post('/api/auth/login', async (req, res) => {
       if (error || !data) return res.status(401).json({ message: 'Identifiants incorrects' });
       const isValid = await bcrypt.compare(password, data.password_hash);
       if (isValid) {
-        const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
+        const token = jwt.sign({ email }, await getAdminKey(), { expiresIn: '7d' });
         loginLimiter.reset(ip);
         return res.json({ token });
       }
@@ -1403,7 +1403,7 @@ app.post('/api/auth/login', async (req, res) => {
   // Mode fallback (dev sans Supabase) — admin de démo : admin@nidly.dz / admin123
   const fallbackAdmin = adminsFallback.find(a => a.email === email);
   if (fallbackAdmin && await bcrypt.compare(password, fallbackAdmin.password_hash)) {
-    const token = jwt.sign({ email }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ email }, await getAdminKey(), { expiresIn: '7d' });
     loginLimiter.reset(ip);
     return res.json({ token });
   }
@@ -1430,16 +1430,18 @@ async function adminExists(email) {
 }
 async function readAdmin(req) {
   const auth = req.headers.authorization;
-  if (!auth || !auth.startsWith('Bearer ')) return { message: 'Token manquant' };
-  let user;
-  try { user = jwt.verify(auth.slice(7), JWT_SECRET); } catch { return { message: 'Token invalide' }; }
+  if (!auth || !auth.startsWith('Bearer ')) return { message: 'Connexion admin requise' };
+  let key, user;
+  try { key = await getAdminKey(); }
+  catch (e) { console.warn('⚠️  Clé admin illisible :', e.message); return { status: 503, message: 'Base de données injoignable, réessaie dans un instant' }; }
+  try { user = jwt.verify(auth.slice(7), key); } catch { return { message: 'Token invalide' }; }
   let ok = true;
   try { ok = await adminExists(user.email); } catch (e) { console.warn('⚠️  Vérification du compte admin impossible :', e.message); }
   return ok ? { user } : { message: 'Ce compte admin n\'existe plus' };
 }
 async function authMiddleware(req, res, next) {
-  const { user, message } = await readAdmin(req);
-  if (!user) return res.status(401).json({ message });
+  const { user, message, status } = await readAdmin(req);
+  if (!user) return res.status(status || 401).json({ message });
   req.user = user;
   next();
 }
@@ -1706,8 +1708,8 @@ app.post('/api/orders', async (req, res) => {
   // Avec une connexion admin : prix, articles et paiement libres. Sans : commande du site, tout est vérifié.
   let isAdmin = false;
   if (req.headers.authorization) {
-    const { user, message } = await readAdmin(req);
-    if (!user) return res.status(401).json({ message });
+    const { user, message, status } = await readAdmin(req);
+    if (!user) return res.status(status || 401).json({ message });
     isAdmin = true;
   }
   const b = req.body || {};
