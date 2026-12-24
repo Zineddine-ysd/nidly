@@ -747,6 +747,8 @@ fbq('track', 'PageView');
       const cart = JSON.parse(localStorage.getItem('nidly_cart') || '[]');
       const hasFoodbox = cart.some(i => i.type === 'foodbox' || (i.id && i.id.toString().includes('foodbox')));
       if(hasFoodbox) return 'foodbox';
+      // Seulement des produits ajoutés depuis l'admin : pas de photos de boîtes au-dessus du panier
+      if(cart.length && cart.every(i => i.type === 'produit')) return 'produit';
     } catch(e){}
     return 'nidly';
   }
@@ -754,7 +756,9 @@ fbq('track', 'PageView');
   // Met à jour les images du product strip et le lien "continuer"
   function updateStripByCartType() {
     const type = detectCartType();
-    const imgs = STRIP_IMAGES[type];
+    const strip = document.getElementById('productStrip');
+    if(strip) strip.style.display = type === 'produit' ? 'none' : '';
+    const imgs = STRIP_IMAGES[type] || [];
     const s1 = document.getElementById('stripImg1');
     const s2 = document.getElementById('stripImg2');
     const s3 = document.getElementById('stripImg3');
@@ -767,6 +771,8 @@ fbq('track', 'PageView');
     if(shopBtn && type === 'foodbox') {
       shopBtn.href = 'products/foodbox-lots.html';
       if(shopLbl) shopLbl.setAttribute('data-fr','← Voir les FoodBox');
+    } else if(shopBtn && type === 'produit') {
+      shopBtn.href = 'index.html#products';
     } else if(shopBtn) {
       shopBtn.href = 'products/nidlylots.html';
     }
@@ -842,6 +848,9 @@ fbq('track', 'PageView');
       continueShop: '← Voir les boîtes de rangement',
       sending: 'Envoi en cours...',
       submitLabel: 'Valider ma commande',
+      stockLeft: (n, name) => `Il ne reste que ${n} × « ${name} ». On a corrigé la quantité dans votre panier.`,
+      stockOut: (name) => `« ${name} » n'est plus disponible. On l'a retiré de votre panier.`,
+      stockAgain: 'Vérifiez votre panier, puis validez à nouveau.',
     },
     ar: {
       emptyCart: 'سلة التسوق فارغة.',
@@ -879,6 +888,9 @@ fbq('track', 'PageView');
       continueShop: 'عرض صناديق التنظيم ←',
       sending: 'جارٍ الإرسال...',
       submitLabel: 'تأكيد طلبي',
+      stockLeft: (n, name) => `بقي ${n} فقط من « ${name} ». قمنا بتصحيح الكمية في سلتك.`,
+      stockOut: (name) => `« ${name} » لم يعد متوفراً. قمنا بحذفه من سلتك.`,
+      stockAgain: 'تحقق من سلتك ثم أكد طلبك من جديد.',
     }
   };
   function t(key) { return T[currentLang]?.[key] ?? T.fr[key]; }
@@ -909,6 +921,9 @@ fbq('track', 'PageView');
         csBtn.innerHTML = lang === 'ar'
           ? `<span>← عرض الفودبوكس</span>`
           : `<span>← Voir les FoodBox</span>`;
+      } else if(type === 'produit') {
+        csBtn.href = 'index.html#products';
+        csBtn.innerHTML = `<span>${lang === 'ar' ? 'عرض كل المنتجات ←' : '← Voir tous les produits'}</span>`;
       } else {
         csBtn.href = 'products/nidlylots.html';
         csBtn.innerHTML = lang === 'ar'
@@ -1147,9 +1162,9 @@ fbq('track', 'PageView');
       subtotal += lineTotal;
       return `
         <div class="cart-item">
-          ${item.img ? `<img src="${item.img}" class="cart-item-thumb" alt="${item.name}">` : ''}
+          ${item.img ? `<img src="${escAttr(item.img)}" class="cart-item-thumb" alt="${escAttr(item.name)}">` : ''}
           <div class="cart-item-info">
-            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-name">${escAttr(item.name)}</div>
             <div class="qty-controls">
               <button class="qty-btn" onclick="changeQty('${item.id}',-1)" title="−">−</button>
               <span class="qty-num">${item.qty}</span>
@@ -1174,6 +1189,24 @@ fbq('track', 'PageView');
         document.getElementById('checkoutSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 300);
     }
+  }
+
+  // ── STOCK ──
+  // Plus assez de stock, ou produit retiré de la vente : on corrige le panier et on le dit.
+  // Rien n'est commandé tant que la cliente n'a pas validé à nouveau.
+  function fixCart(items) {
+    const cart = getCart();
+    const lines = items.map(m => {
+      let left = m.left;
+      cart.filter(i => (m.ids || []).includes(String(i.id))).forEach(i => { i.qty = Math.min(i.qty, left); left -= i.qty; });
+      return m.left > 0 ? t('stockLeft')(m.left, m.name) : t('stockOut')(m.name);
+    });
+    const keepShipping = shippingPrice; // la wilaya reste choisie
+    saveCart(cart.filter(i => i.qty > 0));
+    renderCart();
+    shippingPrice = keepShipping;
+    updateSummary();
+    alert(lines.join('\n') + '\n\n' + t(getCart().length ? 'stockAgain' : 'emptyCart'));
   }
 
   // ── FORM SUBMIT ──
@@ -1293,7 +1326,8 @@ fbq('track', 'PageView');
 
       } else {
         const err = await res.json().catch(() => ({}));
-        alert(err.message || 'Erreur lors de la commande.');
+        if (err.code === 'stock' || err.code === 'unavailable') fixCart(err.items || []);
+        else alert(err.message || 'Erreur lors de la commande.');
         submitBtn.textContent = origText;
         submitBtn.disabled = false;
       }

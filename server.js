@@ -2,12 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const path = require('path');
-const fs = require('fs');
 const bcrypt = require('bcrypt');
 const https = require('https');
 const crypto = require('crypto');
-const multer = require('multer');
-const sharp = require('sharp');
 const compression = require('compression');
 const supabase = require('./config/supabase'); // charge aussi le .env (dotenv)
 const { clientIp, createLimiter, limitByIp, tooMany } = require('./server/protection');
@@ -30,12 +27,6 @@ const yalidineConfigured = () => !!(YALIDINE_API_ID && YALIDINE_API_TOKEN);
 const VALID_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled'];
 
 let ordersFallback = []; // lignes "orders" (même format que Supabase) quand pas de Supabase
-let productsFallback = [
-  { id: 'demo-1', name: 'Kit Douche Zen', price: 1500, desc: '2 Porte-savonnettes + rangements muraux pour la salle de bain.', image_url: null, badge: null }
-];
-let lotsFallback = [
-  { id: 'demo-lot-1', name: 'Lot Standard', price: 3600, tagline: "L'équilibre parfait entre quantité et prix.", slug: 'lot-standard' }
-];
 // Admin de démo utilisable uniquement quand Supabase n'est pas configuré (dev local)
 let adminsFallback = [
   { email: 'admin@nidly.dz', password_hash: bcrypt.hashSync('admin123', 10), created_at: new Date().toISOString() }
@@ -72,59 +63,6 @@ app.use(express.static(path.join(__dirname), {
     }
   }
 }));
-
-// ─── Upload images produits (multer) ────────────────────────────────────────
-const UPLOAD_DIR = path.join(__dirname, 'assets', 'products');
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, UPLOAD_DIR),
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
-    }
-  }),
-  limits: { fileSize: 5 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (/^image\//.test(file.mimetype)) cb(null, true);
-    else cb(new Error('Fichier non supporté — image uniquement'));
-  }
-});
-function deleteUploadedFile(imageUrl) {
-  if (!imageUrl || !imageUrl.startsWith('/assets/products/')) return;
-  fs.unlink(path.join(__dirname, imageUrl), () => {});
-}
-
-// Redimensionne (max 1600px) et recompresse chaque photo uploadée depuis l'admin —
-// évite que des photos de téléphone non compressées (plusieurs Mo) plombent la
-// bande passante Render à chaque affichage. Garde la transparence en PNG si elle
-// est réellement utilisée, sinon convertit en JPEG (bien plus léger).
-async function optimizeUploadedImage(file) {
-  if (!file) return null;
-  const buf = fs.readFileSync(file.path);
-  const img = sharp(buf, { failOn: 'none' });
-  const meta = await img.metadata();
-  const pipeline = meta.width && meta.width > 1600 ? img.resize({ width: 1600, withoutEnlargement: true }) : img;
-
-  let alphaUsed = false;
-  if (meta.hasAlpha) {
-    const stats = await sharp(buf).stats();
-    alphaUsed = stats.isOpaque === false;
-  }
-
-  const ext = path.extname(file.filename).toLowerCase();
-  let outPath, outBuf;
-  if (alphaUsed) {
-    outPath = file.path.slice(0, -ext.length) + '.png';
-    outBuf = await pipeline.png({ quality: 80, compressionLevel: 9, palette: true }).toBuffer();
-  } else {
-    outPath = file.path.slice(0, -ext.length) + '.jpg';
-    outBuf = await pipeline.flatten({ background: '#ffffff' }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
-  }
-  fs.writeFileSync(outPath, outBuf);
-  if (outPath !== file.path) fs.unlink(file.path, () => {});
-  return `/assets/products/${path.basename(outPath)}`;
-}
 
 // ─── Petits utilitaires ─────────────────────────────────────────────────────
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -523,129 +461,6 @@ async function saveSettings(input) {
   return merged;
 }
 
-// ─── Helpers Supabase : produits / lots ─────────────────────────────────────
-async function getProducts() {
-  if (supabase) {
-    const { data, error } = await supabase.from('products').select('*').order('created_at');
-    if (!error && data) {
-      return data.map(p => ({
-        id: p.id, name: p.name, price: p.price,
-        desc: p.description, image_url: p.image_url, badge: p.badge
-      }));
-    }
-  }
-  return productsFallback;
-}
-
-async function getLots() {
-  if (supabase) {
-    const { data, error } = await supabase.from('product_lots').select('*').order('created_at');
-    if (!error && data) {
-      return data.map(l => ({
-        id: l.id, name: l.name, price: l.price, tagline: l.tagline, slug: l.slug
-      }));
-    }
-  }
-  return lotsFallback;
-}
-
-async function getProductById(id) {
-  if (supabase) {
-    const { data, error } = await supabase.from('products').select('*').eq('id', id).single();
-    if (!error && data) {
-      return { id: data.id, name: data.name, price: data.price, desc: data.description, image_url: data.image_url, badge: data.badge };
-    }
-  }
-  return productsFallback.find(p => p.id === id);
-}
-
-async function createProduct({ name, price, description, badge, image_url }) {
-  if (supabase) {
-    const { data, error } = await supabase.from('products').insert({
-      name, price, description: description || null, badge: badge || null, image_url: image_url || null
-    }).select().single();
-    if (error) throw error;
-    return { id: data.id, name: data.name, price: data.price, desc: data.description, image_url: data.image_url, badge: data.badge };
-  }
-  const product = { id: 'prod-' + Date.now(), name, price, desc: description || null, image_url: image_url || null, badge: badge || null };
-  productsFallback.push(product);
-  return product;
-}
-
-async function updateProduct(id, fields) {
-  if (supabase) {
-    const payload = {};
-    if (fields.name !== undefined) payload.name = fields.name;
-    if (fields.price !== undefined) payload.price = fields.price;
-    if (fields.description !== undefined) payload.description = fields.description;
-    if (fields.badge !== undefined) payload.badge = fields.badge;
-    if (fields.image_url !== undefined) payload.image_url = fields.image_url;
-    const { data, error } = await supabase.from('products').update(payload).eq('id', id).select().single();
-    if (error) throw error;
-    return { id: data.id, name: data.name, price: data.price, desc: data.description, image_url: data.image_url, badge: data.badge };
-  }
-  const product = productsFallback.find(p => String(p.id) === String(id));
-  if (!product) return null;
-  if (fields.name !== undefined) product.name = fields.name;
-  if (fields.price !== undefined) product.price = fields.price;
-  if (fields.description !== undefined) product.desc = fields.description;
-  if (fields.badge !== undefined) product.badge = fields.badge;
-  if (fields.image_url !== undefined) product.image_url = fields.image_url;
-  return product;
-}
-
-async function deleteProduct(id) {
-  if (supabase) {
-    const { data } = await supabase.from('products').select('image_url').eq('id', id).single();
-    const { error } = await supabase.from('products').delete().eq('id', id);
-    if (error) throw error;
-    if (data?.image_url) deleteUploadedFile(data.image_url);
-    return true;
-  }
-  const idx = productsFallback.findIndex(p => String(p.id) === String(id));
-  if (idx === -1) return false;
-  if (productsFallback[idx].image_url) deleteUploadedFile(productsFallback[idx].image_url);
-  productsFallback.splice(idx, 1);
-  return true;
-}
-
-async function createLot({ name, price, tagline, slug }) {
-  if (supabase) {
-    const { data, error } = await supabase.from('product_lots').insert({ name, price, tagline: tagline || null, slug: slug || null }).select().single();
-    if (error) throw error;
-    return { id: data.id, name: data.name, price: data.price, tagline: data.tagline, slug: data.slug };
-  }
-  const lot = { id: 'lot-' + Date.now(), name, price, tagline: tagline || null, slug: slug || null };
-  lotsFallback.push(lot);
-  return lot;
-}
-
-async function updateLot(id, fields) {
-  if (supabase) {
-    const payload = {};
-    ['name', 'price', 'tagline', 'slug'].forEach(k => { if (fields[k] !== undefined) payload[k] = fields[k]; });
-    const { data, error } = await supabase.from('product_lots').update(payload).eq('id', id).select().single();
-    if (error) throw error;
-    return { id: data.id, name: data.name, price: data.price, tagline: data.tagline, slug: data.slug };
-  }
-  const lot = lotsFallback.find(l => String(l.id) === String(id));
-  if (!lot) return null;
-  ['name', 'price', 'tagline', 'slug'].forEach(k => { if (fields[k] !== undefined) lot[k] = fields[k]; });
-  return lot;
-}
-
-async function deleteLot(id) {
-  if (supabase) {
-    const { error } = await supabase.from('product_lots').delete().eq('id', id);
-    if (error) throw error;
-    return true;
-  }
-  const idx = lotsFallback.findIndex(l => String(l.id) === String(id));
-  if (idx === -1) return false;
-  lotsFallback.splice(idx, 1);
-  return true;
-}
-
 // ─── Couche données : commandes ─────────────────────────────────────────────
 // Colonnes ajoutées par supabase-migration-yalidine.sql. Si la migration n'a pas
 // encore été exécutée, on les retire automatiquement des mises à jour pour que
@@ -798,6 +613,11 @@ async function dbInsertOrderRow(row) {
 }
 
 async function dbUpdateOrderRow(id, patch) {
+  const row = await writeOrderRow(id, patch);
+  await catalog.orderChanged(row, patch); // annulée, remise en route, articles modifiés → stock
+  return row;
+}
+async function writeOrderRow(id, patch) {
   if (!supabase) {
     const row = ordersFallback.find(o => String(o.id) === String(id));
     if (!row) return null;
@@ -839,14 +659,16 @@ async function dbUpdateOrderRow(id, patch) {
 }
 
 async function dbDeleteOrderRow(id) {
+  const row = await dbGetOrderRow(id);
   if (supabase) {
     const { error } = await supabase.from('orders').delete().eq('id', id);
     if (error) throw error;
-    return true;
+  } else {
+    const idx = ordersFallback.findIndex(o => String(o.id) === String(id));
+    if (idx === -1) return false;
+    ordersFallback.splice(idx, 1);
   }
-  const idx = ordersFallback.findIndex(o => String(o.id) === String(id));
-  if (idx === -1) return false;
-  ordersFallback.splice(idx, 1);
+  await catalog.orderDeleted(row);
   return true;
 }
 
@@ -1271,109 +1093,7 @@ function collectTrackings(node, out = new Set(), depth = 0) {
 
 // ─── API Wilayas & Communes → utiliser /api/yalidine/wilayas et /api/yalidine/communes/:id
 
-// ─── API Produits ───────────────────────────────────────────────────────────
-app.get('/api/products', async (req, res) => {
-  try { res.json(await getProducts()); } catch { res.json(productsFallback); }
-});
-app.get('/api/lots', async (req, res) => {
-  try { res.json(await getLots()); } catch { res.json(lotsFallback); }
-});
-app.get('/api/products/:id', async (req, res) => {
-  try {
-    const product = await getProductById(req.params.id);
-    if (!product) return res.status(404).json({ message: 'Produit introuvable' });
-    res.json(product);
-  } catch {
-    const p = productsFallback.find(x => x.id === req.params.id);
-    if (!p) return res.status(404).json({ message: 'Produit introuvable' });
-    res.json(p);
-  }
-});
-
-// ─── API Produits (Admin — CRUD) ─────────────────────────────────────────────
-app.post('/api/products', authMiddleware, upload.single('image'), async (req, res) => {
-  try {
-    const { name, price, description, badge } = req.body || {};
-    if (!name || price === undefined || price === '') return res.status(400).json({ message: 'Nom et prix requis' });
-    const image_url = req.file ? await optimizeUploadedImage(req.file) : (req.body.image_url || null);
-    const product = await createProduct({ name, price: parseFloat(price), description, badge, image_url });
-    res.status(201).json(product);
-  } catch (err) {
-    console.error('Erreur createProduct:', err);
-    res.status(500).json({ message: 'Erreur lors de la création du produit' });
-  }
-});
-
-app.put('/api/products/:id', authMiddleware, upload.single('image'), async (req, res) => {
-  try {
-    const body = req.body || {};
-    const fields = {};
-    if (body.name !== undefined) fields.name = body.name;
-    if (body.price !== undefined && body.price !== '') fields.price = parseFloat(body.price);
-    if (body.description !== undefined) fields.description = body.description;
-    if (body.badge !== undefined) fields.badge = body.badge;
-    if (req.file) fields.image_url = await optimizeUploadedImage(req.file);
-    else if (body.image_url !== undefined) fields.image_url = body.image_url;
-    const product = await updateProduct(req.params.id, fields);
-    if (!product) return res.status(404).json({ message: 'Produit introuvable' });
-    res.json(product);
-  } catch (err) {
-    console.error('Erreur updateProduct:', err);
-    res.status(500).json({ message: 'Erreur lors de la mise à jour du produit' });
-  }
-});
-
-app.delete('/api/products/:id', authMiddleware, async (req, res) => {
-  try {
-    const deleted = await deleteProduct(req.params.id);
-    if (!deleted) return res.status(404).json({ message: 'Produit introuvable' });
-    res.json({ deleted: true });
-  } catch (err) {
-    console.error('Erreur deleteProduct:', err);
-    res.status(500).json({ message: 'Erreur lors de la suppression du produit' });
-  }
-});
-
-// ─── API Lots (Admin — CRUD) ──────────────────────────────────────────────────
-app.post('/api/lots', authMiddleware, async (req, res) => {
-  try {
-    const { name, price, tagline, slug } = req.body || {};
-    if (!name || price === undefined) return res.status(400).json({ message: 'Nom et prix requis' });
-    const lot = await createLot({ name, price: parseFloat(price), tagline, slug });
-    res.status(201).json(lot);
-  } catch (err) {
-    console.error('Erreur createLot:', err);
-    res.status(500).json({ message: 'Erreur lors de la création du lot' });
-  }
-});
-
-app.put('/api/lots/:id', authMiddleware, async (req, res) => {
-  try {
-    const body = req.body || {};
-    const fields = {};
-    if (body.name !== undefined) fields.name = body.name;
-    if (body.price !== undefined) fields.price = parseFloat(body.price);
-    if (body.tagline !== undefined) fields.tagline = body.tagline;
-    if (body.slug !== undefined) fields.slug = body.slug;
-    const lot = await updateLot(req.params.id, fields);
-    if (!lot) return res.status(404).json({ message: 'Lot introuvable' });
-    res.json(lot);
-  } catch (err) {
-    console.error('Erreur updateLot:', err);
-    res.status(500).json({ message: 'Erreur lors de la mise à jour du lot' });
-  }
-});
-
-app.delete('/api/lots/:id', authMiddleware, async (req, res) => {
-  try {
-    const deleted = await deleteLot(req.params.id);
-    if (!deleted) return res.status(404).json({ message: 'Lot introuvable' });
-    res.json({ deleted: true });
-  } catch (err) {
-    console.error('Erreur deleteLot:', err);
-    res.status(500).json({ message: 'Erreur lors de la suppression du lot' });
-  }
-});
+// ─── API Produits, lots, photos, stock → server/catalog.js (branché plus bas) ───
 
 // ─── API Auth Admin ─────────────────────────────────────────────────────────
 // 10 mots de passe faux par IP en 15 minutes ; une connexion réussie remet à zéro
@@ -1673,19 +1393,6 @@ app.delete('/api/orders/:id', authMiddleware, async (req, res) => {
 });
 
 // ─── API Création commande (Front + admin) ──────────────────────────────────
-// Catalogue de la boutique, ou null si la base ne répond pas
-async function loadCatalog() {
-  if (!supabase) return [...lotsFallback, ...productsFallback];
-  const [lots, products] = await Promise.all([
-    supabase.from('product_lots').select('id, name, price'),
-    supabase.from('products').select('id, name, price')
-  ]);
-  if (lots.error || products.error) {
-    console.warn('⚠️  Catalogue illisible :', (lots.error || products.error).message);
-    return null;
-  }
-  return [...(lots.data || []), ...(products.data || [])];
-}
 // Prix de livraison affiché au panier (même calcul que getPrixYalidine dans cart.html).
 // null si Yalidine ne répond pas vite : la commande passe quand même.
 const CART_FROM_WILAYA_ID = 6; // = FROM_WILAYA_ID de cart.html
@@ -1727,13 +1434,18 @@ app.post('/api/orders', async (req, res) => {
     orderIpLimiter.hit(ip);
     orderPhoneLimiter.hit(phoneKey);
   }
+  let held = null, saved = false; // stock retiré pour cette commande ; commande enregistrée
   try {
+    const [{ list, ready }, fee] = await Promise.all([
+      catalog.loadForOrder(), // list = null si la base ne répond pas
+      isAdmin ? null : cartShippingPrice(toInt(b.wilaya_id), toInt(b.commune_id), shippingType)
+    ]);
     if (!isAdmin) {
-      const [catalog, fee] = await Promise.all([
-        loadCatalog().catch(() => null),
-        cartShippingPrice(toInt(b.wilaya_id), toInt(b.commune_id), shippingType)
-      ]);
-      const checked = priceItems(items, catalog);
+      const gone = list ? catalog.unavailableItems(items, list) : [];
+      if (gone.length) {
+        return res.status(409).json({ code: 'unavailable', items: gone, message: `${gone.map(g => `« ${g.name} »`).join(', ')} n'est plus disponible.` });
+      }
+      const checked = priceItems(items, list);
       items = checked.items;
       if (fee !== null && fee !== shippingPrice) {
         checked.notes.push(`livraison corrigée (${shippingPrice} → ${fee} DA)`);
@@ -1743,7 +1455,16 @@ app.post('/api/orders', async (req, res) => {
       while (notes && PAYMENT_NOTE_RE.test(notes)) notes = strOrNull(notes.replace(PAYMENT_NOTE_RE, ''), 1000);
       if (checked.notes.length) notes = `⚠️ Contrôle du site : ${checked.notes.join(' ; ')}`.slice(0, 700) + (notes ? ` — Note de la cliente : ${notes}` : '');
     }
+    // Stock retiré avant d'enregistrer : la dernière pièce ne peut pas être vendue deux fois
+    if (ready) {
+      try { held = await catalog.reserveStock(items, list, { strict: !isAdmin }); }
+      catch (e) {
+        if (e.code === 'stock') throw e;
+        console.warn('⚠️  Stock non compté pour cette commande :', e.message); // ne jamais perdre une commande pour ça
+      }
+    }
     const row = await dbInsertOrderRow({
+      ...(held ? { stock_held: held } : {}),
       status: 'pending',
       customer_name: name,
       customer_phone: phone,
@@ -1761,11 +1482,14 @@ app.post('/api/orders', async (req, res) => {
       notes,
       payment_method: isAdmin ? normPaymentMethod(b.payment_method) : publicPaymentMethod(b.payment_method)
     });
+    saved = true;
     const order = rowToOrder(row);
     // Notification push sur les appareils de l'admin (commandes BaridiMob seulement)
     if (order.payment_method === 'baridimob') await push.notifyBaridiOrder(order);
     res.status(201).json(order);
   } catch (err) {
+    if (err.code === 'stock') return res.status(409).json({ code: 'stock', items: err.items, message: err.message });
+    if (held && !saved) await catalog.releaseStock(held).catch(e => console.warn('⚠️  Stock non remis :', e.message));
     console.error('Erreur création commande:', err);
     res.status(500).json({ message: 'Erreur lors de la création de la commande' });
   }
@@ -2025,6 +1749,9 @@ const whatsapp = require('./server/whatsapp')(app, {
 
 // ─── SMS via un téléphone Android (SMS Gateway for Android) ─────────────────
 const sms = require('./server/sms')(app, { authMiddleware, getSettings, dbGetOrderRow, rowToOrder });
+
+// ─── Produits, lots, photos et stock (page « Produits » de l'admin) ──────────
+const catalog = require('./server/catalog')(app, { supabase, authMiddleware, userError, sendError });
 
 // ─── Notifications push (nouvelles commandes BaridiMob) ──────────────────────
 const push = require('./server/push')(app, { supabase, authMiddleware });

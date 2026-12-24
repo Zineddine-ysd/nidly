@@ -247,7 +247,7 @@ src="https://www.facebook.com/tr?id=994276880442450&ev=PageView&noscript=1"/></n
 
 <div class="section-heading" id="products">
   <span class="section-eyebrow" data-fr="La collection" data-ar="المجموعة">La collection</span>
-  <h2 class="section-title" data-fr="Nos <em>4 essentiels</em>" data-ar="منتجاتنا <em>الأساسية</em>">Nos <em>4 essentiels</em></h2>
+  <h2 class="section-title" data-fr="Nos <em>essentiels</em>" data-ar="منتجاتنا <em>الأساسية</em>">Nos <em>essentiels</em></h2>
 </div>
 <div class="products" id="productsGrid"></div>
 
@@ -316,6 +316,7 @@ function setLang(lang) {
     if (txt) el.innerHTML = txt;
   });
   updateCartCount();
+  if (products) loadProducts();
 }
 
 function updateCartCount() {
@@ -329,38 +330,34 @@ function updateCartCount() {
 
 // ── Produits ──
 const A = 'https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/';
-const CARD_META = {
-  'Kit Douche Zen':  { href: 'products/kit-douche-zen.html', img: A + 'sav.jpg',         badge_fr: null,       badge_ar: null,       badgeClass: '' },
-  'Vanity Organisé': { href: 'products/nidlylots.html',      img: A + 'boiteslot11.jpg', badge_fr: 'Coup ❤️', badge_ar: 'الأفضل ❤️', badgeClass: 'new' },
-  'FoodBox2':        { href: 'products/foodbox-lots.html',   img: A + '2compa3.jpg',     badge_fr: 'Nouveau',  badge_ar: 'جديد',      badgeClass: 'new' },
-  'FoodBox3':        { href: 'products/foodbox-lots.html',   img: A + '3compa2.jpg',     badge_fr: 'Nouveau',  badge_ar: 'جديد',      badgeClass: 'new' },
-};
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let products = null;
 async function loadProducts() {
   const grid = document.getElementById('productsGrid');
   try {
-    const res = await fetch(`${API_URL}/api/products`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const products = await res.json();
+    if (!products) {
+      const res = await fetch(`${API_URL}/api/products`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      products = await res.json();
+    }
+    // Tout vient de la page « Produits » de l'admin : textes, photo, prix, stock, adresse et ordre
+    const ar = currentLang === 'ar';
     grid.innerHTML = products.map((p) => {
-      // Le nom en base peut différer légèrement du libellé figé (espace, accent, emoji...) —
-      // on ne fait donc JAMAIS dépendre la navigation d'une correspondance exacte de nom.
-      // Par défaut la carte mène vers la fiche boîtes (nidlylots.html), notre produit phare ;
-      // CARD_META sert seulement de filet de sécurité pour l'image/le badge des 2 fiches historiques.
-      const meta = CARD_META[p.name] || { href: 'products/nidlylots.html', img: null, badge_fr: null, badge_ar: null, badgeClass: 'new' };
-      const img = p.image_url || meta.img || (A + 'demo.png');
-      const badgeTxt = p.badge || (currentLang === 'ar' ? meta.badge_ar : meta.badge_fr);
-      const badge = badgeTxt ? `<span class="product-badge ${meta.badgeClass}">${badgeTxt}</span>` : '';
-      const inner = `
-        <div class="product-img">${badge}<img src="${img}" alt="${p.name}" loading="lazy"></div>
+      const name = (ar && p.name_ar) || p.name;
+      const desc = (ar && p.desc_ar) || p.desc || '';
+      const badge = p.sold_out ? (ar ? 'نفد المخزون' : 'Épuisé') : p.badge;
+      const old = p.compare_at_price ? `<s style="font-size:.7em;font-weight:400;opacity:.6;margin-inline-start:.4em;">${p.compare_at_price.toLocaleString('fr-DZ')} DA</s>` : '';
+      const from = p.price_from ? `<small style="font-size:.62em;font-weight:400;">${ar ? 'ابتداءً من' : 'Dès'}</small> ` : '';
+      return `<a href="${esc(p.url)}" class="product-card" style="text-decoration:none;color:inherit;">
+        <div class="product-img">${badge ? `<span class="product-badge new">${esc(badge)}</span>` : ''}<img src="${esc(p.image_url || (A + 'demo.png'))}" alt="${esc(name)}" loading="lazy"></div>
         <div class="product-info">
-          <div class="product-name">${p.name}</div>
-          <p class="product-desc">${p.desc || ''}</p>
+          <div class="product-name">${esc(name)}</div>
+          <p class="product-desc">${esc(desc)}</p>
           <div class="product-footer">
-            <span class="product-price">${(p.price||0).toLocaleString('fr-DZ')} DA</span>
-            <button class="product-add" type="button">+</button>
+            <span class="product-price">${from}${(p.price || 0).toLocaleString('fr-DZ')} DA${old}</span>
+            <button class="product-add" type="button" aria-hidden="true" tabindex="-1">+</button>
           </div>
-        </div>`;
-      return `<a href="${meta.href}" class="product-card" style="text-decoration:none;color:inherit;">${inner}</a>`;
+        </div></a>`;
     }).join('');
   } catch (err) {
     console.warn('API indisponible', err.message);

@@ -952,14 +952,10 @@ function ofEl(id) { return document.getElementById(id); }
 async function loadCatalog() {
   if (catalog.length) return catalog;
   try {
-    const [products, lots] = await Promise.all([
-      fetch(API_URL + '/api/products').then(r => r.json()).catch(() => []),
-      fetch(API_URL + '/api/lots').then(r => r.json()).catch(() => [])
-    ]);
     const seen = new Set();
-    catalog = [...(lots || []), ...(products || [])]
-      .filter(p => p && p.name && !seen.has(p.name) && seen.add(p.name))
-      .map(p => ({ name: p.name, price: Number(p.price) || 0 }));
+    catalog = (await api('/api/admin/catalog'))
+      .filter(p => p.available && p.name && !seen.has(p.name) && seen.add(p.name))
+      .map(p => ({ name: p.name, price: p.price }));
   } catch { catalog = []; }
   ofEl('ofCatalog').innerHTML = catalog.map(p => `<option value="${esc(p.name)}">${esc(fmtDA(p.price))}</option>`).join('');
   ofEl('ofQuick').innerHTML = catalog.slice(0, 12).map((p, i) => `<button type="button" class="chip" data-cat="${i}">+ ${esc(p.name)} · ${esc(fmtDA(p.price))}</button>`).join('');

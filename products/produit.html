@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<!-- Page de tous les produits ajoutés depuis l'admin : /p/<nom-du-produit>
+     Le serveur (server/catalog.js) remplit META et DATA. Adresses absolues, car la page
+     est servie sous /p/. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-67J6Z9L6D7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-67J6Z9L6D7');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--META--><title>Nidly</title><!--/META-->
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#FAF7F2; --blush:#F0E0D6; --dusty:#D4A5A0; --terra:#C47B6B; --terra-d:#A85E50; --bark:#7A5C52; --char:#2C2420; --sage-l:#D6E0D2; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--cream); color:var(--char); font-family:'DM Sans',sans-serif; font-weight:400; }
+  [lang="ar"] body, [lang="ar"] button { font-family:'Cairo',sans-serif; }
+  nav { position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:.9rem 1.2rem; background:rgba(250,247,242,.95); border-bottom:1px solid rgba(196,123,107,.12); }
+  .nav-logo { font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:300; letter-spacing:.08em; color:var(--char); text-decoration:none; }
+  .nav-logo span { color:var(--terra); font-style:italic; }
+  .nav-right { display:flex; gap:.6rem; align-items:center; }
+  .lang-toggle { background:white; border:1.5px solid rgba(196,123,107,.3); border-radius:2rem; padding:.2rem; display:flex; gap:.1rem; }
+  .lang-btn { padding:.3rem .65rem; border-radius:2rem; border:none; background:transparent; font-size:.72rem; font-weight:500; color:var(--bark); cursor:pointer; }
+  .lang-btn.active { background:var(--terra); color:white; }
+  .cart-btn { background:var(--terra); color:white; padding:.5rem 1rem; border-radius:2rem; font-size:.78rem; text-decoration:none; white-space:nowrap; }
+  main { max-width:1080px; margin:0 auto; padding:1.2rem 1.2rem 4rem; }
+  .back { display:inline-block; font-size:.82rem; color:var(--bark); text-decoration:none; margin-bottom:1rem; }
+  .product { display:grid; grid-template-columns:minmax(0,1fr); gap:1.5rem; }
+  @media (min-width:820px) { .product { grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:3rem; align-items:start; } nav { padding:1rem 3rem; } main { padding-top:2rem; } .gallery { position:sticky; top:90px; } }
+  .photo { position:relative; border-radius:1.2rem; overflow:hidden; background:var(--blush); aspect-ratio:1/1; }
+  .photo img { width:100%; height:100%; object-fit:cover; display:block; }
+  .badge { position:absolute; top:.9rem; inset-inline-start:.9rem; background:var(--terra); color:white; font-size:.72rem; font-weight:500; padding:.35rem .8rem; border-radius:2rem; }
+  .thumbs { display:flex; gap:.5rem; margin-top:.7rem; overflow-x:auto; padding-bottom:.2rem; }
+  .thumbs button { width:64px; height:64px; flex-shrink:0; border-radius:.7rem; overflow:hidden; border:2px solid transparent; padding:0; background:var(--blush); cursor:pointer; }
+  .thumbs button.on { border-color:var(--terra); }
+  .thumbs img { width:100%; height:100%; object-fit:cover; display:block; }
+  h1 { font-family:'Cormorant Garamond',serif; font-size:2.3rem; font-weight:400; line-height:1.1; overflow-wrap:anywhere; }
+  [lang="ar"] h1 { font-family:'Cairo',sans-serif; font-size:1.8rem; line-height:1.4; }
+  .price { font-size:1.55rem; font-weight:500; color:var(--terra-d); margin:.7rem 0 1.2rem; }
+  .price s { font-size:1rem; font-weight:400; color:var(--bark); opacity:.7; margin-inline-start:.6rem; }
+  .price small { font-size:.9rem; font-weight:400; }
+  .lbl { font-size:.86rem; font-weight:500; margin-bottom:.5rem; }
+  .choices { display:grid; gap:.5rem; margin-bottom:1.2rem; }
+  .choice { display:flex; justify-content:space-between; align-items:center; gap:.8rem; width:100%; text-align:start; background:white; border:1.5px solid rgba(212,165,160,.45); border-radius:.9rem; padding:.8rem 1rem; font:inherit; color:inherit; cursor:pointer; }
+  .choice.on { border-color:var(--terra); background:#FFF9F6; box-shadow:0 0 0 1px var(--terra); }
+  .choice:disabled { opacity:.55; cursor:not-allowed; }
+  .choice b { font-weight:500; display:block; } .choice small { color:var(--bark); font-size:.8rem; }
+  .choice .cp { white-space:nowrap; font-weight:500; color:var(--terra-d); text-align:end; }
+  .choice .cp s { display:block; font-size:.78rem; font-weight:400; color:var(--bark); opacity:.75; }
+  .buy { display:flex; gap:.7rem; align-items:stretch; }
+  .qty { display:flex; align-items:center; background:white; border:1.5px solid rgba(212,165,160,.45); border-radius:3rem; }
+  .qty button { width:44px; height:50px; border:none; background:none; font-size:1.2rem; color:var(--terra-d); cursor:pointer; }
+  .qty span { min-width:1.6rem; text-align:center; font-weight:500; }
+  .add { flex:1; min-height:50px; border:none; border-radius:3rem; background:var(--terra); color:white; font-size:1rem; font-weight:500; cursor:pointer; padding:0 1.2rem; }
+  .add:hover { background:var(--terra-d); } .add:disabled { background:#CFC6C1; cursor:not-allowed; }
+  .stock { font-size:.86rem; color:var(--terra-d); margin-top:.7rem; min-height:1.2rem; }
+  .facts { list-style:none; margin:1.2rem 0; padding:1rem 1.1rem; background:white; border-radius:1rem; display:grid; gap:.5rem; font-size:.88rem; color:var(--bark); }
+  .desc { white-space:pre-line; line-height:1.75; color:var(--char); font-size:.95rem; }
+  .msg { text-align:center; padding:4rem 1rem; color:var(--bark); }
+  .msg h1 { margin-bottom:.8rem; } .msg a { display:inline-block; margin-top:1.4rem; background:var(--terra); color:white; padding:.8rem 1.8rem; border-radius:3rem; text-decoration:none; }
+  footer { background:var(--char); color:rgba(255,255,255,.6); padding:1.6rem; text-align:center; font-size:.78rem; }
+</style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '994276880442450');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=994276880442450&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
+</head>
+<body>
+<nav>
+  <a href="/index.html" class="nav-logo" dir="ltr">Ni<span>dly</span></a>
+  <div class="nav-right">
+    <div class="lang-toggle">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="ar">ع</button>
+    </div>
+    <a href="/cart.html" class="cart-btn" id="cartBtn"></a>
+  </div>
+</nav>
+<main id="main"></main>
+<footer dir="ltr">© 2026 Nidly</footer>
+
+<!--DATA-->
+<script src="/js/config.js"></script>
+<script>
+const T = {
+  fr: { cart: 'Panier', back: '← Tous les produits', choose: 'Choisis ton lot', add: 'Ajouter au panier', added: 'Ajouté au panier', out: 'Épuisé', from: 'À partir de',
+        left: n => `Il en reste ${n}`, max: n => `Il n'en reste que ${n}, ton panier est au maximum.`, minus: 'Moins', plus: 'Plus',
+        facts: ['Paiement à la livraison', 'Livraison partout en Algérie avec Yalidine, à domicile ou au bureau'],
+        gone: 'Ce produit n\'est plus en vente', goneSub: 'Regarde nos autres produits.', err: 'La page n\'a pas pu se charger', errSub: 'Vérifie ta connexion et réessaie.', see: 'Voir les produits', retry: 'Réessayer' },
+  ar: { cart: 'السلة', back: 'كل المنتجات →', choose: 'اختاري الطرد', add: 'أضيفي إلى السلة', added: 'تمت الإضافة', out: 'نفد المخزون', from: 'ابتداءً من',
+        left: n => `بقي ${n} فقط`, max: n => `بقي ${n} فقط، سلتك في الحد الأقصى.`, minus: 'أقل', plus: 'أكثر',
+        facts: ['الدفع عند الاستلام', 'التوصيل إلى كل ولايات الجزائر مع Yalidine، للمنزل أو للمكتب'],
+        gone: 'هذا المنتج لم يعد متوفراً', goneSub: 'شاهدي منتجاتنا الأخرى.', err: 'تعذر تحميل الصفحة', errSub: 'تحققي من الاتصال وحاولي مجدداً.', see: 'عرض المنتجات', retry: 'إعادة المحاولة' }
+};
+let lang = localStorage.getItem('nidly_lang') === 'ar' ? 'ar' : 'fr';
+let product = window.NIDLY_PRODUCT || null, state = product ? 'ok' : 'loading';
+let lot = null, qty = 1, photo = 0;
+const t = () => T[lang];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const da = n => `${Number(n || 0).toLocaleString('fr-DZ')} DA`;
+const loc = (o, k) => (lang === 'ar' && o[`${k}_ar`]) || o[k] || '';
+const getCart = () => { try { return JSON.parse(localStorage.getItem('nidly_cart') || '[]'); } catch { return []; } };
+const chosen = () => lot || product;                       // ce qui est mis au panier
+const needsLot = () => product.lots.length > 0 && !lot;
+const inCart = () => getCart().filter(i => String(i.id) === String(chosen().id)).reduce((s, i) => s + i.qty, 0);
+
+function render() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  document.getElementById('cartBtn').textContent = `🛍 ${t().cart} (${getCart().reduce((s, i) => s + (i.qty || 1), 0)})`;
+  const main = document.getElementById('main');
+  if (state === 'loading') { main.innerHTML = ''; return; }
+  if (state !== 'ok') {
+    const gone = state === 'gone';
+    main.innerHTML = `<div class="msg"><h1>${gone ? t().gone : t().err}</h1><p>${gone ? t().goneSub : t().errSub}</p>
+      <a href="${gone ? '/index.html#products' : ''}">${gone ? t().see : t().retry}</a></div>`;
+    return;
+  }
+  const c = chosen(), imgs = product.images, out = needsLot() ? product.sold_out : c.sold_out;
+  const compare = c.compare_at_price;
+  main.innerHTML = `
+    <a class="back" href="/index.html#products">${t().back}</a>
+    <div class="product">
+      <div class="gallery">
+        <div class="photo" id="photo">${imgs.length ? `<img src="${esc(imgs[photo])}" alt="${esc(loc(product, 'name'))}">` : ''}${product.badge ? `<span class="badge">${esc(product.badge)}</span>` : ''}</div>
+        ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) => `<button type="button" data-photo="${i}" class="${i === photo ? 'on' : ''}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      </div>
+      <div>
+        <h1>${esc(loc(product, 'name'))}</h1>
+        <div class="price">${needsLot() && product.price_from ? `<small>${t().from}</small> ` : ''}<span dir="ltr">${da(c.price)}</span>${compare ? `<s dir="ltr">${da(compare)}</s>` : ''}</div>
+        ${product.lots.length ? `<div class="lbl">${t().choose}</div><div class="choices" role="group">${product.lots.map((l, i) => `
+          <button type="button" class="choice ${lot === l ? 'on' : ''}" data-lot="${i}" aria-pressed="${lot === l}" ${l.sold_out ? 'disabled' : ''}>
+            <span><b>${esc(loc(l, 'name'))}</b>${l.sold_out ? `<small>${t().out}</small>` : l.left ? `<small>${t().left(l.left)}</small>` : l.tagline ? `<small>${esc(l.tagline)}</small>` : ''}</span>
+            <span class="cp" dir="ltr">${da(l.price)}${l.compare_at_price ? `<s>${da(l.compare_at_price)}</s>` : ''}</span>
+          </button>`).join('')}</div>` : ''}
+        <div class="buy">
+          ${out ? '' : `<div class="qty" dir="ltr"><button type="button" data-q="-1" aria-label="${t().minus}">−</button><span id="qty">${qty}</span><button type="button" data-q="1" aria-label="${t().plus}">+</button></div>`}
+          <button type="button" class="add" id="add" ${out ? 'disabled' : ''}>${out ? t().out : t().add}</button>
+        </div>
+        <div class="stock" id="stock" role="status">${!out && !product.lots.length && c.left ? t().left(c.left) : ''}</div>
+        <ul class="facts">${t().facts.map(f => `<li>${f}</li>`).join('')}</ul>
+        <p class="desc">${esc(loc(product, 'desc'))}</p>
+      </div>
+    </div>`;
+  let sx = 0;
+  const ph = document.getElementById('photo');
+  ph.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  ph.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx;
+    if (imgs.length > 1 && Math.abs(dx) > 40) { photo = (photo + (dx < 0 ? 1 : -1) + imgs.length) % imgs.length; render(); }
+  }, { passive: true });
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.lang) { lang = b.dataset.lang; localStorage.setItem('nidly_lang', lang); return render(); }
+  if (b.dataset.photo) { photo = +b.dataset.photo; return render(); }
+  if (b.dataset.lot) { lot = product.lots[+b.dataset.lot]; qty = Math.min(qty, lot.left || 99); return render(); }
+  if (b.dataset.q) { qty = Math.max(1, Math.min(chosen().left || 99, qty + Number(b.dataset.q))); document.getElementById('qty').textContent = qty; return; }
+  if (b.id === 'add') add(b);
+});
+
+function add(btn) {
+  const c = chosen();
+  if (c.left && inCart() + qty > c.left) { document.getElementById('stock').textContent = t().max(c.left); return; }
+  const cart = getCart(), name = lot ? `${product.name} — ${lot.name}` : product.name;
+  const old = cart.find(i => String(i.id) === String(c.id));
+  if (old) { old.qty += qty; old.price = c.price; }
+  else cart.push({ id: c.id, name, price: c.price, qty, img: product.images[0] || '', type: 'produit' });
+  localStorage.setItem('nidly_cart', JSON.stringify(cart));
+  try { fbq('track', 'AddToCart', { content_name: name, content_ids: [c.id], content_type: 'product', currency: 'DZD', value: c.price * qty }); } catch (e) {}
+  btn.disabled = true; btn.textContent = t().added;
+  setTimeout(() => { location.href = '/cart.html'; }, 700);
+}
+
+async function start() {
+  if (!product) {
+    const ref = new URLSearchParams(location.search).get('p') || decodeURIComponent(location.pathname.split('/').pop());
+    try {
+      const res = await fetch(`${API_URL}/api/products/${encodeURIComponent(ref)}`);
+      if (res.status === 404) state = 'gone';
+      else if (!res.ok) throw new Error();
+      else { product = await res.json(); state = 'ok'; document.title = `${product.name} — Nidly`; }
+    } catch { state = 'err'; }
+  }
+  if (product) {
+    lot = product.lots.find(l => !l.sold_out) || null;     // premier lot disponible déjà choisi
+    try { fbq('track', 'ViewContent', { content_name: product.name, content_ids: [product.id], content_type: 'product', currency: 'DZD', value: chosen().price }); } catch (e) {}
+  }
+  render();
+}
+start();
+// Retour depuis le panier : le compteur se remet à jour
+window.addEventListener('pageshow', e => { if (e.persisted) render(); });
+</script>
+</body>
+</html>

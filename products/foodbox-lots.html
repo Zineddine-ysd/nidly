@@ -531,11 +531,11 @@ function cardHTML(lot) {
       <div class="uses-row">${uses}</div>
       <div class="lot-foot">
         <div>
-          <div class="lot-price">${price.toLocaleString('fr-DZ')} DA</div>
-          ${savings ? `<span class="lot-save">${savings}</span>` : ''}
+          <div class="lot-price">${price.toLocaleString('fr-DZ')} DA${lot.compare_at_price ? ` <s style="font-size:.6em;opacity:.55;">${lot.compare_at_price.toLocaleString('fr-DZ')} DA</s>` : ''}</div>
+          ${lot.left ? `<span class="lot-save">${lang === 'ar' ? `بقي ${lot.left} فقط` : `Il en reste ${lot.left}`}</span>` : savings ? `<span class="lot-save">${savings}</span>` : ''}
         </div>
-        <button class="btn-add" onclick="addToCart('${lot.id}','${lot.name}',${price},'${m.imgs?.[0] || ''}')">
-          ${addLabel}
+        <button class="btn-add" ${lot.sold_out ? 'disabled style="background:#CFC6C1;cursor:not-allowed;"' : ''} onclick="addToCart('${lot.id}','${lot.name}',${price},'${m.imgs?.[0] || ''}')">
+          ${lot.sold_out ? (lang === 'ar' ? 'نفد المخزون' : 'Épuisé') : addLabel}
         </button>
       </div>
     </div>

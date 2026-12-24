@@ -699,10 +699,13 @@ const FALLBACK = [
   {id:'3',slug:'lot-mega',    name:'Lot Méga',    price:5700}
 ];
 
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 function cardHTML(lot) {
-  const slug = lot.slug || 'lot-mini';
-  const m = META[slug] || META['lot-mini'];
+  const slug = lot.slug || `lot-${lot.id}`;
+  // Lot ajouté depuis l'admin : pas de composition ni de photos propres, on montre l'essentiel
+  const m = META[slug] || { featured:false, tag_fr:'✨ Nouveau', tag_ar:'✨ جديد', tagline_fr:lot.tagline||'', tagline_ar:lot.tagline||'', compo:null, uses_fr:[], uses_ar:[], imgs:[B+'bl1.jpg',B+'bl2.jpg'] };
   const lang = currentLang;
+  const name = esc((lang === 'ar' && lot.name_ar) || lot.name);
   const price = lot.price || 0;
   const tag = m[`tag_${lang}`] || m.tag_fr;
   const tagline = m[`tagline_${lang}`] || m.tagline_fr;
@@ -716,7 +719,7 @@ function cardHTML(lot) {
   const dots = m.imgs.length > 1
     ? `<div class="gal-dots">${m.imgs.map((_,i)=>`<button class="gal-dot${i===0?' active':''}" data-idx="${i}"></button>`).join('')}</div>`
     : '';
-  const compo = m.compo.map(c=>
+  const compo = !m.compo ? '' : m.compo.map(c=>
     `<div class="c-chip"><span class="cn" style="color:${c.c}">${c.n}</span><span class="cs">${c.s}</span><span class="cdim">${c.dim}</span></div>`
   ).join('') + `<div class="c-total">= ${m.total} ${lang==='ar'?'صناديق':'boîtes'}</div>`;
   return `
@@ -727,17 +730,19 @@ function cardHTML(lot) {
       <div class="lot-tag-bar"><span class="lot-tag-label">${tag}</span></div>
     </div>
     <div class="lot-body">
-      <div class="lot-name">${lot.name}</div>
-      <div class="lot-tagline">${tagline}</div>
+      <div class="lot-name">${name}</div>
+      <div class="lot-tagline">${esc(tagline)}</div>
       <div class="lot-lid-badge">🔒 ${lang==='ar' ? 'كل صندوق مع غطائه' : 'Toutes les boîtes ont leur couvercle'}</div>
       <div class="lot-compo">${compo}</div>
       <div class="uses-row">${uses}</div>
       <div class="lot-foot">
         <div>
-          <div class="lot-price">${price.toLocaleString('fr-DZ')} DA</div>
-          ${savings?`<span class="lot-save">${savings}</span>`:''}
+          <div class="lot-price">${price.toLocaleString('fr-DZ')} DA${lot.compare_at_price?` <s style="font-size:.6em;opacity:.55;">${lot.compare_at_price.toLocaleString('fr-DZ')} DA</s>`:''}</div>
+          ${lot.left?`<span class="lot-save">${lang==='ar'?`بقي ${lot.left} فقط`:`Il en reste ${lot.left}`}</span>`:savings?`<span class="lot-save">${savings}</span>`:''}
         </div>
-        <button class="btn-add" onclick="addToCart('${lot.id||slug}','${lot.name}',${price},'${m.imgs?.[0]||''}')">${addLabel}</button>
+        ${lot.sold_out
+          ? `<button class="btn-add" disabled style="background:#CFC6C1;cursor:not-allowed;">${lang==='ar'?'نفد المخزون':'Épuisé'}</button>`
+          : `<button class="btn-add" onclick="addToCart('${esc(lot.id||slug)}','${esc(String(lot.name).replace(/[\\']/g,'\\$&'))}',${price},'${m.imgs?.[0]||''}')">${addLabel}</button>`}
       </div>
     </div>
   </div>`;
@@ -768,15 +773,18 @@ async function render() {
   const c = document.getElementById('lotsContainer');
   let lots;
   try {
-    const r = await fetch(`${API}/lots`);
+    const r = await fetch(`${API}/api/lots`);
     if (!r.ok) throw new Error();
-    lots = await r.json();
-    if (!lots?.length) throw new Error();
+    // /api/lots contient aussi les lots FoodBox : on garde ceux de cette page
+    const all = await r.json();
+    if (!all?.length) throw new Error();
+    lots = all.filter(l => ORDER.includes(l.slug) || l.page === 'products/nidlylots.html');
+    if (!lots.length) lots = FALLBACK.map(l => ({ ...l, sold_out: true })); // tous masqués dans l'admin
   } catch { lots = FALLBACK; }
   const sorted = ORDER.map(s=>lots.find(l=>l.slug===s)).filter(Boolean);
   lots.filter(l=>!ORDER.includes(l.slug)).forEach(l=>sorted.push(l));
   c.innerHTML = sorted.map(cardHTML).join('');
-  sorted.forEach(l=>initGallery(l.slug));
+  sorted.forEach(l=>initGallery(l.slug || `lot-${l.id}`));
   syncComparePrices(lots);
 }
 
@@ -786,8 +794,10 @@ function syncComparePrices(lots) {
     'lot-standard': 'cmpPriceStandard',
     'lot-mega': 'cmpPriceMega'
   };
-  Object.entries(map).forEach(([slug, cellId]) => {
+  Object.entries(map).forEach(([slug, cellId], i) => {
     const lot = lots.find(l => l.slug === slug);
+    // Lot masqué dans l'admin : sa colonne disparaît aussi du comparatif
+    document.querySelectorAll('.compare-section tr').forEach(tr => { if (tr.children[i + 1]) tr.children[i + 1].style.display = lot ? '' : 'none'; });
     if (!lot || typeof lot.price !== 'number') return;
     const cell = document.getElementById(cellId);
     if (cell) cell.textContent = `${lot.price.toLocaleString('fr-DZ')} DA`;

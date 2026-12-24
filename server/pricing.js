@@ -42,16 +42,22 @@ function foodboxCustomItem(item) {
   return { ...item, name: 'FoodBox Personnalisé — ' + parts.join(' + '), price };
 }
 
-function catalogItem(item, catalog) {
+// Retrouve un article dans le catalogue (sert au prix et au stock)
+function findInCatalog(item, catalog) {
   const usable = catalog.filter(c => c && c.name && Number(c.price) > 0);
   const byId = item.id ? usable.filter(c => String(c.id) === String(item.id)) : [];
   const byName = usable.filter(c => norm(c.name) === norm(item.name));
   // Les vieilles pages utilisent des ids courts (« 1 », « 2 »…) qui peuvent tomber sur
   // un autre produit : un id seul ne suffit que s'il est long (uuid de la base).
-  const found = byId.find(c => byName.includes(c))
+  return byId.find(c => byName.includes(c))
     || (byId.length === 1 && String(item.id).length >= 12 ? byId[0] : null)
     || byName.find(c => Number(c.price) === item.price)
-    || byName[0];
+    || byName[0]
+    || null;
+}
+
+function catalogItem(item, catalog) {
+  const found = findInCatalog(item, catalog);
   return found ? { ...item, name: String(found.name).slice(0, 200), price: Math.round(Number(found.price)) } : null;
 }
 
@@ -70,4 +76,4 @@ function priceItems(items, catalog) {
   return { items: priced, notes };
 }
 
-module.exports = { priceItems, foodboxCustomPrice };
+module.exports = { priceItems, findInCatalog, foodboxCustomPrice };

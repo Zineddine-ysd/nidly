@@ -37,14 +37,15 @@ function logout() {
 }
 
 // ── Navigation ────────────────────────────────────────────────────────────────
-// Livraisons, Produits et Statistiques sont retirés du menu (déc. 2026, à sa demande) ;
-// les pages existent toujours : deliveries.html, products.html, stats.html.
+// Livraisons et Statistiques sont retirés du menu (déc. 2026, à sa demande) ;
+// les pages existent toujours : deliveries.html, stats.html.
 const NAV_LINKS = [
   ['recap.html', 'Récap du soir'],
   ['orders.html', 'Commandes'],
   ['colis-arrives.html', 'Colis arrivés'],
   ['messages.html', 'Messages'],
   ['preparation.html', 'Préparation'],
+  ['products.html', 'Produits'],
   ['settings.html', 'Réglages'],
   ['admins.html', 'Admins']
 ];
@@ -389,9 +390,12 @@ function persoComposition(name) {
   return m ? { XL: +m[1], L: +m[2], M: +m[3] } : null;
 }
 // Règles : les lots « rangement » comptent dans Standard / Mini ; une composition XL-L-M = lot perso.
+// « Boîte à épices — Mini » ou « Mini poubelle » (produits ajoutés dans l'admin) ne sont pas des Lots Mini.
 function lotType(name) {
   const d = normTxt(name);
+  if (/ — /.test(name) && !/^(lot|foodbox)/.test(d)) return 'autre';
   if (d.includes('perso') || persoComposition(name)) return 'perso';
+  if (!/\blots?\b/.test(d) && !/^(mini|standard|mega)( rangement)?( ?x ?\d+)?$/.test(d)) return 'autre';
   if (d.includes('mega')) return 'mega';
   if (d.includes('standard')) return 'standard';
   if (d.includes('mini')) return 'mini';
