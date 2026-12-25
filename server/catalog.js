@@ -31,6 +31,12 @@ const LEGACY = {
   'foodbox 2 compartiments': { page: 'products/foodbox-lots.html', img: R2 + '2compa3.jpg' },
   'foodbox 3 compartiments': { page: 'products/foodbox-lots.html', img: R2 + '3compa2.jpg' }
 };
+// Produit de chaque lot des pages faites à la main (dans la base, « Lot Mini » était rangé sous FoodBox)
+function legacyOwner(slug) {
+  if (/^lot-(mini|standard|mega)$/.test(slug)) return 'boites de rangement';
+  const m = /^Lot \d+ — ([23]) compartiments$/.exec(slug || '');
+  return m ? `foodbox ${m[1]} compartiments` : null;
+}
 
 // ── Petits outils ────────────────────────────────────────────────────────────
 function norm(s) {
@@ -82,9 +88,15 @@ module.exports = function registerCatalog(app, deps) {
     const sample = products[0] || lots[0];
     let ready = !!sample && 'stock' in sample && 'active' in sample;
     if (!sample) ready = !(await supabase.from('products').select('id, stock, active, slug').limit(1)).error;
-    if (!ready) for (const x of products) {
-      const old = LEGACY[norm(x.name)];
-      if (old) { x.page_url = old.page || null; if (!safeImg(x.image_url)) x.image_url = old.img; }
+    if (!ready) {
+      for (const x of products) {
+        const old = LEGACY[norm(x.name)];
+        if (old) { x.page_url = old.page || null; if (!safeImg(x.image_url)) x.image_url = old.img; }
+      }
+      for (const l of lots) {
+        const owner = legacyOwner(l.slug), p = owner && products.find(x => norm(x.name) === owner);
+        if (p) l.product_id = p.id;
+      }
     }
     return { products: [...products].sort(byPosition), lots: [...lots].sort(byPosition), ready };
   }

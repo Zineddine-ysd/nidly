@@ -41,18 +41,22 @@ where page_url is null and name = 'Boîtes de Rangement';
 update products set page_url = 'products/foodbox-lots.html'
 where page_url is null and name in ('FOODBOX 2 Compartiments', 'FOODBOX 3 Compartiments');
 
-update product_lots set product_id = (select id from products where name = 'Boîtes de Rangement' limit 1)
-where product_id is null and slug in ('lot-mini', 'lot-standard', 'lot-mega');
-update product_lots set product_id = (select id from products where name = 'FOODBOX 2 Compartiments' limit 1)
-where product_id is null and slug like 'Lot % — 2 compartiments';
-update product_lots set product_id = (select id from products where name = 'FOODBOX 3 Compartiments' limit 1)
-where product_id is null and slug like 'Lot % — 3 compartiments';
+-- Rattache les lots de ces pages à leur produit (« Lot Mini » était rangé sous FoodBox)
+update product_lots l set product_id = p.id from products p
+where p.page_url = 'products/nidlylots.html' and l.slug in ('lot-mini', 'lot-standard', 'lot-mega')
+  and l.product_id is distinct from p.id;
+update product_lots l set product_id = p.id from products p
+where p.name = 'FOODBOX 2 Compartiments' and l.slug like 'Lot % — 2 compartiments'
+  and l.product_id is distinct from p.id;
+update product_lots l set product_id = p.id from products p
+where p.name = 'FOODBOX 3 Compartiments' and l.slug like 'Lot % — 3 compartiments'
+  and l.product_id is distinct from p.id;
 update product_lots set position = case slug
     when 'lot-mini' then 1 when 'lot-standard' then 2 when 'lot-mega' then 3
     when 'Lot 10 — 2 compartiments' then 1 when 'Lot 20 — 2 compartiments' then 2 when 'Lot 30 — 2 compartiments' then 3
     when 'Lot 10 — 3 compartiments' then 1 when 'Lot 20 — 3 compartiments' then 2 when 'Lot 30 — 3 compartiments' then 3
   end
-where position = 1000 and slug in ('lot-mini', 'lot-standard', 'lot-mega',
+where coalesce(position, 1000) = 1000 and slug in ('lot-mini', 'lot-standard', 'lot-mega',
   'Lot 10 — 2 compartiments', 'Lot 20 — 2 compartiments', 'Lot 30 — 2 compartiments',
   'Lot 10 — 3 compartiments', 'Lot 20 — 3 compartiments', 'Lot 30 — 3 compartiments');
 
