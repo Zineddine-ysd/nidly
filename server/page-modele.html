@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<!-- Modèle des pages créées dans l'éditeur (admin) : /pages/<nom>. server/pages.js y écrit
+     les sections, le titre et les couleurs. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-67J6Z9L6D7"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-67J6Z9L6D7');
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#FAF7F2; --blush:#F0E0D6; --dusty:#D4A5A0; --terra:#C47B6B; --terra-d:#A85E50; --bark:#7A5C52; --char:#2C2420; --sage-l:#D6E0D2; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--cream); color:var(--char); font-family:'DM Sans',sans-serif; font-weight:400; }
+  [lang="ar"] body, [lang="ar"] button { font-family:'Cairo',sans-serif; }
+  nav { position:sticky; top:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:.9rem 1.2rem; background:rgba(250,247,242,.95); border-bottom:1px solid rgba(196,123,107,.12); }
+  .nav-logo { font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:300; letter-spacing:.08em; color:var(--char); text-decoration:none; }
+  .nav-logo span { color:var(--terra); font-style:italic; }
+  .nav-right { display:flex; gap:.6rem; align-items:center; }
+  .lang-toggle { background:white; border:1.5px solid rgba(196,123,107,.3); border-radius:2rem; padding:.2rem; display:flex; gap:.1rem; }
+  .lang-btn { padding:.3rem .65rem; border-radius:2rem; border:none; background:transparent; font-size:.72rem; font-weight:500; color:var(--bark); cursor:pointer; }
+  .lang-btn.active { background:var(--terra); color:white; }
+  .cart-btn { background:var(--terra); color:white; padding:.5rem 1rem; border-radius:2rem; font-size:.78rem; text-decoration:none; white-space:nowrap; }
+  footer { background:var(--char); color:rgba(255,255,255,.6); padding:1.6rem; text-align:center; font-size:.78rem; }
+  @media (min-width:820px) { nav { padding:1rem 3rem; } }
+  main { min-height:50vh; }
+</style>
+<!-- Meta Pixel Code -->
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '994276880442450');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=994276880442450&ev=PageView&noscript=1"/></noscript>
+<!-- End Meta Pixel Code -->
+</head>
+<body>
+<nav>
+  <a href="/index.html" class="nav-logo" dir="ltr">Ni<span>dly</span></a>
+  <div class="nav-right">
+    <div class="lang-toggle">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="ar">ع</button>
+    </div>
+    <a href="/cart.html" class="cart-btn" id="cartBtn"></a>
+  </div>
+</nav>
+<footer dir="ltr">© 2026 Nidly</footer>
+<script>
+// Langue et panier, comme sur les autres pages
+let lang = localStorage.getItem('nidly_lang') === 'ar' ? 'ar' : 'fr';
+function show() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  let n = 0;
+  try { n = JSON.parse(localStorage.getItem('nidly_cart') || '[]').reduce((s, i) => s + (i.qty || 1), 0); } catch (e) { /* panier illisible */ }
+  document.getElementById('cartBtn').textContent = `🛍 ${lang === 'ar' ? 'السلة' : 'Panier'} (${n})`;
+}
+document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => { lang = b.dataset.lang; localStorage.setItem('nidly_lang', lang); show(); }));
+window.addEventListener('pageshow', show);
+show();
+</script>
+</body>
+</html>

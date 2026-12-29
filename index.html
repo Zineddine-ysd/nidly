@@ -334,6 +334,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let products = null;
 async function loadProducts() {
   const grid = document.getElementById('productsGrid');
+  if (!grid) return;
   try {
     if (!products) {
       const res = await fetch(`${API_URL}/api/products`);

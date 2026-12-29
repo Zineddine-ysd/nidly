@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Personnaliser — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="editeur.css">
+</head>
+<body class="ed">
+<header class="ed-top">
+  <a class="ed-ic" href="products.html" title="Retour à l'admin" aria-label="Retour à l'admin">←</a>
+  <button type="button" class="ed-page" id="pageBtn" aria-haspopup="dialog"><b id="pageName">Chargement…</b><span aria-hidden="true">▾</span></button>
+  <span class="ed-state" id="saveState" role="status"></span>
+  <div class="ed-tools">
+    <div class="ed-seg" role="group" aria-label="Taille de l'aperçu"><button type="button" data-dev="m" title="Aperçu téléphone">📱<span>Téléphone</span></button><button type="button" data-dev="d" title="Aperçu ordinateur">🖥<span>Ordinateur</span></button></div>
+    <div class="ed-seg" role="group" aria-label="Langue de l'aperçu"><button type="button" data-lang="fr">FR</button><button type="button" data-lang="ar">ع</button></div>
+    <button type="button" class="ed-ic" id="undo" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+    <button type="button" class="ed-ic" id="redo" title="Refaire (Ctrl+Y)" aria-label="Refaire">↷</button>
+    <button type="button" class="ed-ic" id="histBtn" title="Versions d'avant" aria-label="Versions d'avant">🕘</button>
+  </div>
+  <button type="button" class="btn btn-primary" id="publish" disabled>Publier</button>
+</header>
+<main class="ed-main" id="main">
+  <aside class="ed-side" id="side">
+    <div class="ed-tabs" role="tablist"><button type="button" role="tab" data-tab="sections">Sections</button><button type="button" role="tab" data-tab="theme">Thème</button><button type="button" role="tab" data-tab="page">Page</button></div>
+    <div class="ed-scroll" id="tree"></div>
+  </aside>
+  <section class="ed-stage" id="stage" aria-label="Aperçu de la page"><div class="ed-wait" id="wait"><div class="spinner"></div></div></section>
+  <aside class="ed-form" id="form" aria-label="Réglages"></aside>
+</main>
+<div class="overlay" id="dlg"><div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div class="ed-dhead"><h3 id="dlgT"></h3><button type="button" class="ed-ic" id="dlgX" aria-label="Fermer">✕</button></div><div id="dlgB"></div></div></div>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<script src="admin-common.js"></script>
+<script src="../js/page-sections.js"></script>
+<script src="editeur.js"></script>
+</body>
+</html>

@@ -692,6 +692,8 @@ const META = {
     imgs:[B+'bl3.jpg',B+'bl1.jpg',B+'bl2.jpg']
   }
 };
+// Textes et photos des lots changés dans l'éditeur de pages (admin)
+for (const [slug, own] of Object.entries(window.NIDLY_LOTS || {})) META[slug] = Object.assign(META[slug] || { compo: null, uses_fr: [], uses_ar: [], imgs: [] }, own);
 const ORDER = ['lot-mini','lot-standard','lot-mega'];
 const FALLBACK = [
   {id:'1',slug:'lot-mini',    name:'Lot Mini',    price:2000},
@@ -709,12 +711,12 @@ function cardHTML(lot) {
   const price = lot.price || 0;
   const tag = m[`tag_${lang}`] || m.tag_fr;
   const tagline = m[`tagline_${lang}`] || m.tagline_fr;
-  const uses = (m[`uses_${lang}`] || m.uses_fr).map(u=>`<span class="u-tag">${u}</span>`).join('');
+  const uses = (m[`uses_${lang}`] || m.uses_fr).map(u=>`<span class="u-tag">${esc(u)}</span>`).join('');
   const savings = m[`savings_${lang}`] || m.savings_fr || null;
   const pop = m[`pop_${lang}`] || m.pop_fr || '';
   const addLabel = lang === 'ar' ? '🛍 أضيفي ←' : '🛍 Ajouter →';
   const photos = (m.imgs||[]).map((url,i)=>
-    `<img src="${url}" alt="" class="${i===0?'active':''}" loading="${i===0?'eager':'lazy'}">`
+    `<img src="${esc(url)}" alt="" class="${i===0?'active':''}" loading="${i===0?'eager':'lazy'}">`
   ).join('');
   const dots = m.imgs.length > 1
     ? `<div class="gal-dots">${m.imgs.map((_,i)=>`<button class="gal-dot${i===0?' active':''}" data-idx="${i}"></button>`).join('')}</div>`
@@ -724,10 +726,10 @@ function cardHTML(lot) {
   ).join('') + `<div class="c-total">= ${m.total} ${lang==='ar'?'صناديق':'boîtes'}</div>`;
   return `
   <div class="lot-card${m.featured?' featured':''}" data-slug="${slug}">
-    ${m.featured?`<div class="pop-ribbon">${pop}</div>`:''}
+    ${m.featured?`<div class="pop-ribbon">${esc(pop)}</div>`:''}
     <div class="lot-photo" id="gallery-${slug}">
       ${photos}${dots}
-      <div class="lot-tag-bar"><span class="lot-tag-label">${tag}</span></div>
+      <div class="lot-tag-bar"><span class="lot-tag-label">${esc(tag)}</span></div>
     </div>
     <div class="lot-body">
       <div class="lot-name">${name}</div>
@@ -738,7 +740,7 @@ function cardHTML(lot) {
       <div class="lot-foot">
         <div>
           <div class="lot-price">${price.toLocaleString('fr-DZ')} DA${lot.compare_at_price?` <s style="font-size:.6em;opacity:.55;">${lot.compare_at_price.toLocaleString('fr-DZ')} DA</s>`:''}</div>
-          ${lot.left?`<span class="lot-save">${lang==='ar'?`بقي ${lot.left} فقط`:`Il en reste ${lot.left}`}</span>`:savings?`<span class="lot-save">${savings}</span>`:''}
+          ${lot.left?`<span class="lot-save">${lang==='ar'?`بقي ${lot.left} فقط`:`Il en reste ${lot.left}`}</span>`:savings?`<span class="lot-save">${esc(savings)}</span>`:''}
         </div>
         ${lot.sold_out
           ? `<button class="btn-add" disabled style="background:#CFC6C1;cursor:not-allowed;">${lang==='ar'?'نفد المخزون':'Épuisé'}</button>`
@@ -876,7 +878,7 @@ function renderLightbox() {
   const label = item.querySelector('.pp-label');
   document.getElementById('ppLbImg').src = img.src;
   document.getElementById('ppLbImg').alt = img.alt;
-  const cap = label ? (label.getAttribute(`data-${currentLang}`) || label.textContent) : '';
+  const cap = label ? label.textContent : '';
   document.getElementById('ppLbCaption').textContent = cap;
 }
 

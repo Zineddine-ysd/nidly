@@ -110,6 +110,8 @@ const T = {
         facts: ['الدفع عند الاستلام', 'التوصيل إلى كل ولايات الجزائر مع Yalidine، للمنزل أو للمكتب'],
         gone: 'هذا المنتج لم يعد متوفراً', goneSub: 'شاهدي منتجاتنا الأخرى.', err: 'تعذر تحميل الصفحة', errSub: 'تحققي من الاتصال وحاولي مجدداً.', see: 'عرض المنتجات', retry: 'إعادة المحاولة' }
 };
+// Phrases rassurantes changées dans l'éditeur de pages (admin)
+if (window.NIDLY_FICHE) for (const l of ['fr', 'ar']) T[l].facts = window.NIDLY_FICHE[l];
 let lang = localStorage.getItem('nidly_lang') === 'ar' ? 'ar' : 'fr';
 let product = window.NIDLY_PRODUCT || null, state = product ? 'ok' : 'loading';
 let lot = null, qty = 1, photo = 0;
@@ -157,7 +159,7 @@ function render() {
           <button type="button" class="add" id="add" ${out ? 'disabled' : ''}>${out ? t().out : t().add}</button>
         </div>
         <div class="stock" id="stock" role="status">${!out && !product.lots.length && c.left ? t().left(c.left) : ''}</div>
-        <ul class="facts">${t().facts.map(f => `<li>${f}</li>`).join('')}</ul>
+        ${t().facts.length ? `<ul class="facts">${t().facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         <p class="desc">${esc(loc(product, 'desc'))}</p>
       </div>
     </div>`;

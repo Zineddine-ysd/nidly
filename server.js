@@ -47,6 +47,10 @@ app.use((req, res, next) => {
   next();
 });
 
+// ─── Pages personnalisées dans l'admin (avant les fichiers : une page publiée passe devant) ─
+const pageDeps = { supabase, authMiddleware, userError, sendError, catalog: null };
+const pages = require('./server/pages')(app, pageDeps);
+
 // Cache long pour les fichiers statiques (images/css/js) — gros gain de bande passante
 // sur les visites répétées ; les .html ne sont volontairement pas mis en cache pour que
 // les mises à jour du site (prix, produits...) apparaissent immédiatement.
@@ -1753,7 +1757,8 @@ const whatsapp = require('./server/whatsapp')(app, {
 const sms = require('./server/sms')(app, { authMiddleware, getSettings, dbGetOrderRow, rowToOrder });
 
 // ─── Produits, lots, photos et stock (page « Produits » de l'admin) ──────────
-const catalog = require('./server/catalog')(app, { supabase, authMiddleware, userError, sendError });
+const catalog = require('./server/catalog')(app, { supabase, authMiddleware, userError, sendError, pages });
+pageDeps.catalog = catalog;
 
 // ─── Notifications push (nouvelles commandes BaridiMob) ──────────────────────
 const push = require('./server/push')(app, { supabase, authMiddleware });

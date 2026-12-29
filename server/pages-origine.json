@@ -1,0 +1,1909 @@
+{
+ "accueil": {
+  "sections": [
+   {
+    "id": "acchero1",
+    "type": "acc-hero",
+    "s": {
+     "eyebrow": {
+      "fr": "✦ Organisation & douceur du quotidien",
+      "ar": "✦ تنظيم ورقة في حياتك اليومية"
+     },
+     "title": {
+      "fr": "Un espace\nrangé,\n*une vie*\napaisée.",
+      "ar": "مساحة\nمنظمة،\n*حياة*\nهادئة."
+     },
+     "sub": {
+      "fr": "Des accessoires pensés pour les femmes qui aiment que chaque chose soit à sa place — avec style et sans effort.",
+      "ar": "إكسسوارات مصممة للنساء اللواتي يحببن أن يكون كل شيء في مكانه — بأناقة وبدون جهد."
+     },
+     "b1": {
+      "fr": "Découvrir la collection →",
+      "ar": "← اكتشفي المجموعة"
+     },
+     "l1": "#products",
+     "b2": {
+      "fr": "Voir les produits",
+      "ar": "عرض المنتجات"
+     },
+     "l2": "#products"
+    }
+   },
+   {
+    "id": "accbande8",
+    "type": "acc-bandeau",
+    "s": {},
+    "b": [
+     {
+      "id": "b2",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Rangement Malin",
+        "ar": "تنظيم ذكي"
+       }
+      }
+     },
+     {
+      "id": "b3",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Tiroirs Organisés",
+        "ar": "أدراج منظمة"
+       }
+      }
+     },
+     {
+      "id": "b4",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Salle de Bain Zen",
+        "ar": "حمام هادئ"
+       }
+      }
+     },
+     {
+      "id": "b5",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Cuisine en Ordre",
+        "ar": "مطبخ مرتب"
+       }
+      }
+     },
+     {
+      "id": "b6",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Fait pour les Femmes",
+        "ar": "صنع للمرأة"
+       }
+      }
+     },
+     {
+      "id": "b7",
+      "type": "mot",
+      "s": {
+       "t": {
+        "fr": "Livraison Offerte",
+        "ar": "توصيل سريع"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "accprodu9",
+    "type": "acc-produits",
+    "s": {
+     "label": {
+      "fr": "La collection",
+      "ar": "المجموعة"
+     },
+     "title": {
+      "fr": "Nos *essentiels*",
+      "ar": "منتجاتنا *الأساسية*"
+     }
+    }
+   },
+   {
+    "id": "accpourq14",
+    "type": "acc-pourquoi",
+    "s": {
+     "label": {
+      "fr": "Pourquoi Nidly ?",
+      "ar": "لماذا نيدلي؟"
+     },
+     "title": {
+      "fr": "Plus qu'un rangement,\nun *rituel*.",
+      "ar": "أكثر من مجرد تنظيم،\nإنه *طقس يومي*."
+     },
+     "text": {
+      "fr": "Nos produits sont pensés pour les femmes qui veulent un intérieur qui leur ressemble — fonctionnel, beau, et agréable à utiliser chaque jour.",
+      "ar": "منتجاتنا مصممة للنساء اللواتي يردن ديكوراً يعكس شخصيتهن — عملي، جميل، وممتع الاستخدام كل يوم."
+     }
+    },
+    "b": [
+     {
+      "id": "b10",
+      "type": "carte",
+      "s": {
+       "icon": "🌿",
+       "title": {
+        "fr": "Matériaux doux",
+        "ar": "مواد ناعمة"
+       },
+       "text": {
+        "fr": "Finitions soignées, sans arêtes, agréables au toucher.",
+        "ar": "تشطيبات عالية الجودة، بدون حواف حادة."
+       }
+      }
+     },
+     {
+      "id": "b11",
+      "type": "carte",
+      "s": {
+       "icon": "📦",
+       "title": {
+        "fr": "Modulable",
+        "ar": "قابل للتعديل"
+       },
+       "text": {
+        "fr": "Chaque produit s'adapte à ta configuration.",
+        "ar": "كل منتج يتكيف مع مساحتك."
+       }
+      }
+     },
+     {
+      "id": "b12",
+      "type": "carte",
+      "s": {
+       "icon": "♻️",
+       "title": {
+        "fr": "Éco-responsable",
+        "ar": "صديق للبيئة"
+       },
+       "text": {
+        "fr": "Plastique alimentaire réutilisable, fabrication raisonnée.",
+        "ar": "بلاستيك غذائي قابل لإعادة الاستخدام."
+       }
+      }
+     },
+     {
+      "id": "b13",
+      "type": "carte",
+      "s": {
+       "icon": "🚚",
+       "title": {
+        "fr": "Livraison rapide",
+        "ar": "توصيل سريع"
+       },
+       "text": {
+        "fr": "Partout en Algérie, en 2 à 5 jours.",
+        "ar": "في كل الجزائر، من 2 إلى 5 أيام."
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "accavis18",
+    "type": "acc-avis",
+    "s": {
+     "label": {
+      "fr": "Elles adorent",
+      "ar": "آراء العملاء"
+     },
+     "title": {
+      "fr": "Ce qu'elles en *disent*",
+      "ar": "ماذا *يقولون*"
+     }
+    },
+    "b": [
+     {
+      "id": "b15",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Mon tiroir de maquillage est enfin organisé et tellement joli !",
+        "ar": "درج المكياج الخاص بي منظم أخيراً ورائع جداً!"
+       },
+       "name": "Amira M.",
+       "loc": "Alger",
+       "stars": 5,
+       "icon": "🌸",
+       "bg": "#f0e0d6"
+      }
+     },
+     {
+      "id": "b16",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Le kit douche est parfait. Les porte-savonnettes tiennent bien et l'esthétique est vraiment élégante.",
+        "ar": "طقم الدوش مثالي. حاملات الصابون ثابتة والمظهر أنيق جداً."
+       },
+       "name": "Léa K.",
+       "loc": "Bejaia",
+       "stars": 4,
+       "icon": "🌿",
+       "bg": "#d6e0d2"
+      }
+     },
+     {
+      "id": "b17",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "J'ai commandé pour la cuisine et j'ai reçu en 2 jours. Qualité au rendez-vous !",
+        "ar": "طلبت للمطبخ واستلمت خلال يومين. الجودة في المستوى!"
+       },
+       "name": "Nesrine B.",
+       "loc": "Oran",
+       "stars": 5,
+       "icon": "☀️",
+       "bg": "#fff0e8"
+      }
+     }
+    ]
+   }
+  ],
+  "seo": {}
+ },
+ "boites": {
+  "sections": [
+   {
+    "id": "intro23",
+    "type": "intro",
+    "s": {
+     "label": {
+      "fr": "Collection boîtes de rangement",
+      "ar": "مجموعة صناديق التنظيم"
+     },
+     "title": {
+      "fr": "Chaque chose\n*à sa place*",
+      "ar": "كل شيء\n*في مكانه*"
+     },
+     "text": {
+      "fr": "Boîtes empilables avec couvercle, plastique alimentaire crystal — 3 tailles pour tout organiser.",
+      "ar": "صناديق قابلة للتكديس مع غطاء، بلاستيك غذائي كريستال — 3 مقاسات لتنظيم كل شيء."
+     },
+     "i1": "📐",
+     "b1": {
+      "fr": "Personnaliser mon lot",
+      "ar": "تخصيص طردي"
+     },
+     "l1": "/products/personnaliser.html",
+     "i2": "📸",
+     "b2": {
+      "fr": "Voir les photos réelles du produit",
+      "ar": "شاهدي الصور الحقيقية للمنتج"
+     },
+     "l2": "#photos-reels"
+    },
+    "b": [
+     {
+      "id": "b19",
+      "type": "badge",
+      "s": {
+       "icon": "🔒",
+       "t": {
+        "fr": "Toutes nos boîtes ont un couvercle",
+        "ar": "كل صناديقنا مع غطاء"
+       },
+       "strong": true
+      }
+     },
+     {
+      "id": "b20",
+      "type": "badge",
+      "s": {
+       "icon": "💎",
+       "t": {
+        "fr": "Plastique crystal",
+        "ar": "بلاستيك كريستال"
+       }
+      }
+     },
+     {
+      "id": "b21",
+      "type": "badge",
+      "s": {
+       "icon": "🫧",
+       "t": {
+        "fr": "Lavables",
+        "ar": "قابلة للغسل"
+       }
+      }
+     },
+     {
+      "id": "b22",
+      "type": "badge",
+      "s": {
+       "icon": "🚀",
+       "t": {
+        "fr": "48h en Algérie",
+        "ar": "48 ساعة في الجزائر"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "annonce24",
+    "type": "annonce",
+    "s": {
+     "icon": "🎉",
+     "title": {
+      "fr": "Nos boîtes XL sont de retour !",
+      "ar": "صناديق XL عادت من جديد!"
+     },
+     "text": {
+      "fr": "Bonne nouvelle : nos boîtes **XL 19×14×8 cm** sont de nouveau disponibles ! Merci pour votre patience pendant cette courte interruption.",
+      "ar": "خبر سار: صناديق **XL 19×14×8 سم** متوفرة من جديد! شكراً على صبركم خلال هذا الانقطاع القصير."
+     },
+     "note": {
+      "fr": "✅ Disponible dès maintenant dans tous nos lots",
+      "ar": "✅ متوفرة الآن في جميع طرودنا"
+     }
+    }
+   },
+   {
+    "id": "lots28",
+    "type": "lots",
+    "s": {
+     "label": {
+      "fr": "Formules & prix",
+      "ar": "الباقات والأسعار"
+     },
+     "title": {
+      "fr": "Choisis ton\n*lot idéal*",
+      "ar": "اختاري\n*طردك المثالي*"
+     }
+    },
+    "b": [
+     {
+      "id": "b25",
+      "type": "lot",
+      "s": {
+       "slug": "lot-mini",
+       "tag": {
+        "fr": "🌱 Pour commencer",
+        "ar": "🌱 للبداية"
+       },
+       "tagline": {
+        "fr": "L'essentiel pour s'organiser.",
+        "ar": "الأساسيات للتنظيم."
+       },
+       "uses": {
+        "fr": "🏥 Médicaments\n💍 Bijoux\n📚 Scolaire\n💄 Maquillage",
+        "ar": "🏥 أدوية\n💍 مجوهرات\n📚 مدرسي\n💄 مكياج"
+       },
+       "imgs": [
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl1.jpg",
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl2.jpg"
+       ]
+      },
+      "name": "Lot Mini"
+     },
+     {
+      "id": "b26",
+      "type": "lot",
+      "s": {
+       "slug": "lot-standard",
+       "tag": {
+        "fr": "🔥 Le plus populaire",
+        "ar": "🔥 الأكثر طلباً"
+       },
+       "tagline": {
+        "fr": "L'équilibre parfait entre quantité et prix.",
+        "ar": "التوازن المثالي بين الكمية والسعر."
+       },
+       "savings": {
+        "fr": "🌿 Meilleur rapport",
+        "ar": "🌿 أفضل قيمة"
+       },
+       "pop": {
+        "fr": "⭐ Recommandé",
+        "ar": "⭐ موصى به"
+       },
+       "featured": true,
+       "uses": {
+        "fr": "🏥 Médicaments\n💄 Maquillage\n👙 Sous-vêtements\n🍜 Nourriture\n💍 Bijoux\n📚 Scolaire",
+        "ar": "🏥 أدوية\n💄 مكياج\n👙 ملابس داخلية\n🍜 طعام\n💍 مجوهرات\n📚 مدرسي"
+       },
+       "imgs": [
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl1.jpg",
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl2.jpg",
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl3.jpg"
+       ]
+      },
+      "name": "Lot Standard"
+     },
+     {
+      "id": "b27",
+      "type": "lot",
+      "s": {
+       "slug": "lot-mega",
+       "tag": {
+        "fr": "👑 Organisation totale",
+        "ar": "👑 تنظيم شامل"
+       },
+       "tagline": {
+        "fr": "Pour transformer toute la maison.",
+        "ar": "لتحويل المنزل بأكمله."
+       },
+       "savings": {
+        "fr": "✨ Économise le plus",
+        "ar": "✨ أكبر توفير"
+       },
+       "uses": {
+        "fr": "🏠 Maison entière\n🏥 Pharmacie maison\n🍜 Cuisine & épices\n💄 Vanity\n👙 Sous-vêtements\n📚 Bureau scolaire",
+        "ar": "🏠 المنزل كله\n🏥 صيدلية المنزل\n🍜 مطبخ وتوابل\n💄 طاولة المكياج\n👙 ملابس داخلية\n📚 مكتب مدرسي"
+       },
+       "imgs": [
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl3.jpg",
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl1.jpg",
+        "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/bl2.jpg"
+       ]
+      },
+      "name": "Lot Méga"
+     }
+    ]
+   },
+   {
+    "id": "trait29",
+    "type": "trait",
+    "s": {
+     "t": {
+      "fr": "Dimensions & détails",
+      "ar": "الأبعاد والتفاصيل"
+     }
+    }
+   },
+   {
+    "id": "tailles39",
+    "type": "tailles",
+    "s": {
+     "label": {
+      "fr": "Spécifications produit",
+      "ar": "مواصفات المنتج"
+     },
+     "title": {
+      "fr": "La bonne taille pour\n*chaque usage*",
+      "ar": "المقاس المناسب\n*لكل استخدام*"
+     },
+     "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/demo.png"
+    },
+    "b": [
+     {
+      "id": "b34",
+      "type": "taille",
+      "s": {
+       "size": "xl",
+       "dim": "19 × 14 × 8 cm",
+       "name": {
+        "fr": "Extra Large",
+        "ar": "إكسترا لارج"
+       },
+       "text": {
+        "fr": "Format **grande capacité** pour les articles volumineux. Idéale pour médicaments, nourriture, épices, sous-vêtements et maquillage. S'empile parfaitement sur les boîtes L.",
+        "ar": "مقاس **بسعة كبيرة** للأغراض الضخمة. مثالية للأدوية، الطعام، التوابل، الملابس الداخلية والمكياج. يتكدس بشكل مثالي فوق صناديق L."
+       }
+      }
+     },
+     {
+      "id": "b35",
+      "type": "taille",
+      "s": {
+       "size": "l",
+       "dim": "19 × 8 × 7 cm",
+       "name": {
+        "fr": "Large",
+        "ar": "لارج"
+       },
+       "text": {
+        "fr": "Format **polyvalent** qui s'adapte à presque tous les tiroirs et étagères. Parfaite pour ordonnances, fournitures scolaires, pinceaux et accessoires soins.",
+        "ar": "مقاس **متعدد الاستخدامات** يناسب جميع الأدراج والرفوف تقريباً. مثالية للوصفات، اللوازم المدرسية، الفرش والعناية."
+       }
+      }
+     },
+     {
+      "id": "b36",
+      "type": "taille",
+      "s": {
+       "size": "m",
+       "dim": "10 × 10 × 7 cm",
+       "name": {
+        "fr": "Medium",
+        "ar": "ميديوم"
+       },
+       "text": {
+        "fr": "Format **compact et précis** pour les petits objets. Idéale pour bijoux, comprimés, bagues et stylos. Facile à glisser dans un sac ou un tiroir.",
+        "ar": "مقاس **صغير ودقيق** للأغراض الصغيرة. مثالية للمجوهرات، الحبوب، الخواتم والأقلام. تنزلق بسهولة في حقيبة أو درج."
+       }
+      }
+     },
+     {
+      "id": "b30",
+      "type": "atout",
+      "s": {
+       "icon": "💎",
+       "title": {
+        "fr": "Plastique alimentaire crystal",
+        "ar": "بلاستيك غذائي كريستال"
+       },
+       "text": {
+        "fr": "Certifié sans BPA — sûr pour la nourriture et les médicaments",
+        "ar": "معتمد خالٍ من BPA — آمن للطعام والأدوية"
+       }
+      }
+     },
+     {
+      "id": "b31",
+      "type": "atout",
+      "s": {
+       "icon": "🫧",
+       "title": {
+        "fr": "Lavables facilement",
+        "ar": "سهلة الغسيل"
+       },
+       "text": {
+        "fr": "Passent sous l'eau sans se déformer ni perdre leur transparence",
+        "ar": "تُغسل بالماء دون تشوه أو فقدان الشفافية"
+       }
+      }
+     },
+     {
+      "id": "b32",
+      "type": "atout",
+      "s": {
+       "icon": "🧩",
+       "title": {
+        "fr": "Modulables & empilables",
+        "ar": "قابلة للتعديل والتكديس"
+       },
+       "text": {
+        "fr": "Toutes les tailles sont conçues pour s'emboîter entre elles",
+        "ar": "جميع المقاسات مصممة للتداخل مع بعضها"
+       }
+      }
+     },
+     {
+      "id": "b33",
+      "type": "atout",
+      "s": {
+       "icon": "🔒",
+       "title": {
+        "fr": "Avec couvercles inclus",
+        "ar": "مع أغطية مشمولة"
+       },
+       "text": {
+        "fr": "Protègent de la poussière, des odeurs et de l'humidité",
+        "ar": "تحمي من الغبار والروائح والرطوبة"
+       }
+      }
+     },
+     {
+      "id": "b37",
+      "type": "legende",
+      "s": {
+       "t": {
+        "fr": "📐 XL · L · M — 3 tailles",
+        "ar": "📐 XL · L · M — 3 مقاسات"
+       }
+      }
+     },
+     {
+      "id": "b38",
+      "type": "legende",
+      "s": {
+       "t": {
+        "fr": "🔒 Avec couvercles",
+        "ar": "🔒 مع أغطية"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "photos48",
+    "type": "photos",
+    "s": {
+     "label": {
+      "fr": "Photos réelles du produit",
+      "ar": "صور حقيقية للمنتج"
+     }
+    },
+    "b": [
+     {
+      "id": "b40",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/photo1.jpg",
+       "cap": {
+        "fr": "Vue d'ensemble — boîtes vides",
+        "ar": "نظرة عامة"
+       }
+      }
+     },
+     {
+      "id": "b41",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/phreel1.jpg",
+       "cap": {
+        "fr": "Tiroir maquillage organisé",
+        "ar": "درج مكياج منظم"
+       }
+      }
+     },
+     {
+      "id": "b42",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/phreel2.jpg",
+       "cap": {
+        "fr": "Rouges à lèvres & gloss",
+        "ar": "أحمر الشفاه والغلوس"
+       }
+      }
+     },
+     {
+      "id": "b43",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/phreel3.jpg",
+       "cap": {
+        "fr": "Soins & maquillage",
+        "ar": "العناية والمكياج"
+       }
+      }
+     },
+     {
+      "id": "b44",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/phreel4.jpg",
+       "cap": {
+        "fr": "Tiroir bien rangé",
+        "ar": "درج مرتب جيداً"
+       }
+      }
+     },
+     {
+      "id": "b45",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/photo2.jpg",
+       "cap": {
+        "fr": "Soins visage & corps",
+        "ar": "العناية بالوجه والجسم"
+       }
+      }
+     },
+     {
+      "id": "b46",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/photo3.jpg",
+       "cap": {
+        "fr": "Accessoires cheveux",
+        "ar": "إكسسوارات الشعر"
+       }
+      }
+     },
+     {
+      "id": "b47",
+      "type": "photo",
+      "s": {
+       "img": "https://pub-12434a5f32c545c093a23ed6f43df5d8.r2.dev/assets/photomedical1.jpg",
+       "cap": {
+        "fr": "Medical",
+        "ar": "طبي"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "trait49",
+    "type": "trait",
+    "s": {
+     "t": {
+      "fr": "Informations produit",
+      "ar": "معلومات المنتج"
+     }
+    }
+   },
+   {
+    "id": "precisio53",
+    "type": "precision",
+    "s": {
+     "icon": "📦",
+     "title": {
+      "fr": "Petite précision importante !",
+      "ar": "ملاحظة مهمة !"
+     },
+     "sub": {
+      "fr": "Les boîtes montrées dans la vidéo sont pour démonstration uniquement.",
+      "ar": "الصناديق المعروضة في الفيديو هي للعرض فقط."
+     },
+     "hicon": "💡",
+     "hl": {
+      "fr": "Même utilité… mais avec un vrai **+ au quotidien** ! Organisez votre espace facilement et sans stress ✨",
+      "ar": "نفس الاستخدام… لكن مع **قيمة مضافة حقيقية** يومياً! نظّمي مساحتك بسهولة وبدون ضغط ✨"
+     }
+    },
+    "b": [
+     {
+      "id": "b50",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "**Avec couvercles** — pour protéger de la poussière",
+        "ar": "**مع أغطية** — للحماية من الغبار"
+       }
+      }
+     },
+     {
+      "id": "b51",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Idéal pour garder vos affaires **propres et bien organisées**",
+        "ar": "مثالي للحفاظ على أغراضكم **نظيفة ومنظمة**"
+       }
+      }
+     },
+     {
+      "id": "b52",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Plastique **alimentaire certifié** — adapté à la nourriture & aux médicaments",
+        "ar": "بلاستيك **غذائي معتمد** — مناسب للطعام والأدوية"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "whatsapp57",
+    "type": "whatsapp",
+    "s": {
+     "title": {
+      "fr": "Personnalisez votre lot",
+      "ar": "خصّصي طردك"
+     },
+     "sub": {
+      "fr": "On est là pour vous aider à choisir la formule parfaite.",
+      "ar": "نحن هنا لمساعدتك في اختيار الطرد المثالي."
+     },
+     "note": {
+      "fr": "Rassurez-vous : nous ne confirmons une commande que lorsque nous sommes sûrs de pouvoir la livrer. Aucune mauvaise surprise.",
+      "ar": "اطمئني: لا نؤكد الطلب إلا عندما نكون متأكدين من إمكانية التوصيل. بدون أي مفاجآت سيئة."
+     },
+     "btn": {
+      "fr": "Contactez-nous sur WhatsApp",
+      "ar": "تواصلي معنا على واتساب"
+     },
+     "phone": "213551901977"
+    },
+    "b": [
+     {
+      "id": "b54",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Composition sur mesure selon vos besoins",
+        "ar": "تركيبة مخصصة حسب احتياجاتك"
+       }
+      }
+     },
+     {
+      "id": "b55",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Conseils personnalisés & réponse rapide",
+        "ar": "نصائح شخصية وردود سريعة"
+       }
+      }
+     },
+     {
+      "id": "b56",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Plus d'infos sur les tailles & dimensions",
+        "ar": "مزيد من المعلومات حول المقاسات والأبعاد"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "pourquoi62",
+    "type": "pourquoi",
+    "s": {
+     "label": {
+      "fr": "Pourquoi Nidly",
+      "ar": "لماذا نيدلي"
+     },
+     "title": {
+      "fr": "Fait pour\n*durer*",
+      "ar": "مصنوع\n*ليدوم*"
+     }
+    },
+    "b": [
+     {
+      "id": "b58",
+      "type": "carte",
+      "s": {
+       "icon": "🌿",
+       "title": {
+        "fr": "Matériaux certifiés",
+        "ar": "مواد معتمدة"
+       },
+       "text": {
+        "fr": "Plastique alimentaire crystal, sans BPA — sûr pour la nourriture & les médicaments.",
+        "ar": "بلاستيك غذائي كريستال خالٍ من BPA — آمن للطعام والأدوية."
+       }
+      }
+     },
+     {
+      "id": "b59",
+      "type": "carte",
+      "s": {
+       "icon": "📦",
+       "title": {
+        "fr": "Modulable",
+        "ar": "قابل للتعديل"
+       },
+       "text": {
+        "fr": "3 tailles empilables qui s'adaptent à tous vos espaces.",
+        "ar": "3 مقاسات قابلة للتكديس تتكيف مع جميع مساحاتك."
+       }
+      }
+     },
+     {
+      "id": "b60",
+      "type": "carte",
+      "s": {
+       "icon": "🫧",
+       "title": {
+        "fr": "Lavables",
+        "ar": "سهلة الغسيل"
+       },
+       "text": {
+        "fr": "Passent sous l'eau sans se déformer — entretien simple et rapide.",
+        "ar": "تُغسل بالماء دون تشوه — صيانة بسيطة وسريعة."
+       }
+      }
+     },
+     {
+      "id": "b61",
+      "type": "carte",
+      "s": {
+       "icon": "🚀",
+       "title": {
+        "fr": "Express",
+        "ar": "توصيل سريع"
+       },
+       "text": {
+        "fr": "Livraison 48h partout en Algérie.",
+        "ar": "توصيل خلال 48 ساعة في كل الجزائر."
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "comparat69",
+    "type": "comparatif",
+    "s": {
+     "label": {
+      "fr": "Comparatif",
+      "ar": "المقارنة"
+     },
+     "title": {
+      "fr": "Quel lot pour *toi ?*",
+      "ar": "أي طرد *يناسبك؟*"
+     },
+     "c1": {
+      "fr": "Mini",
+      "ar": "ميني"
+     },
+     "c2": {
+      "fr": "Standard ⭐",
+      "ar": "ستاندار ⭐"
+     },
+     "c3": {
+      "fr": "Méga",
+      "ar": "ميغا"
+     }
+    },
+    "b": [
+     {
+      "id": "b63",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Total boîtes",
+        "ar": "إجمالي الصناديق"
+       },
+       "v1": {
+        "fr": "6",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "11",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "22",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b64",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Boîtes XL (19×14×8)",
+        "ar": "صناديق XL (19×14×8)"
+       },
+       "v1": {
+        "fr": "1",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "2",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "4",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b65",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Boîtes L (19×8×7)",
+        "ar": "صناديق L (19×8×7)"
+       },
+       "v1": {
+        "fr": "2",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "4",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "8",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b66",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Boîtes M (10×10×7)",
+        "ar": "صناديق M (10×10×7)"
+       },
+       "v1": {
+        "fr": "3",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "5",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "10",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b67",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Idéal pour",
+        "ar": "مثالي لـ"
+       },
+       "v1": {
+        "fr": "1 tiroir",
+        "ar": "درج واحد"
+       },
+       "v2": {
+        "fr": "1–2 tiroirs",
+        "ar": "1-2 أدراج"
+       },
+       "v3": {
+        "fr": "3-4 tiroirs",
+        "ar": "3-4 أدراج"
+       }
+      }
+     },
+     {
+      "id": "b68",
+      "type": "prix",
+      "s": {
+       "t": {
+        "fr": "Prix",
+        "ar": "السعر"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "avis74",
+    "type": "avis",
+    "s": {
+     "label": {
+      "fr": "Elles adorent",
+      "ar": "آراء العملاء"
+     },
+     "title": {
+      "fr": "Ce qu'elles *disent*",
+      "ar": "ماذا *يقولون*"
+     }
+    },
+    "b": [
+     {
+      "id": "b70",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Je range tous mes médicaments dans les boîtes XL — enfin tout est visible et bien classé !",
+        "ar": "أضع جميع أدويتي في صناديق XL — أخيراً كل شيء ظاهر ومرتب!"
+       },
+       "name": "Amira M.",
+       "loc": "Alger",
+       "stars": 5,
+       "icon": "🏥",
+       "bg": "#fff0ec"
+      }
+     },
+     {
+      "id": "b71",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Mes épices et pâtes sont enfin organisées. Les boîtes XL s'empilent parfaitement dans mon placard cuisine.",
+        "ar": "توابلي ومعكرونتي منظمة أخيراً. صناديق XL تتكدس بشكل مثالي في خزانة مطبخي."
+       },
+       "name": "Kenza B.",
+       "loc": "Alger",
+       "stars": 5,
+       "icon": "🍜",
+       "bg": "#d6e0d2"
+      }
+     },
+     {
+      "id": "b72",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Les boîtes M sont parfaites pour mes bijoux — chaque bague a sa place, fini le désordre !",
+        "ar": "صناديق M مثالية لمجوهراتي — لكل خاتم مكانه، انتهت الفوضى!"
+       },
+       "name": "Maria L.",
+       "loc": "Béjaïa",
+       "stars": 5,
+       "icon": "💍",
+       "bg": "#fefbe8"
+      }
+     },
+     {
+      "id": "b73",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "J'utilise les boîtes L pour les fournitures scolaires de mes enfants. Reçu en 2 jours, qualité top !",
+        "ar": "أستخدم صناديق L للوازم المدرسية لأطفالي. وصلت خلال يومين، جودة ممتازة!"
+       },
+       "name": "Yasmine R.",
+       "loc": "Constantine",
+       "stars": 5,
+       "icon": "📚",
+       "bg": "#eef3ff"
+      }
+     }
+    ]
+   },
+   {
+    "id": "appel75",
+    "type": "appel",
+    "s": {
+     "title": {
+      "fr": "Ton intérieur mérite\n*mieux.*",
+      "ar": "منزلك يستحق\n*الأفضل.*"
+     },
+     "text": {
+      "fr": "Commande maintenant et reçois ton lot sous 48h.",
+      "ar": "اطلبي الآن واستلمي طردك خلال 48 ساعة."
+     },
+     "b1": {
+      "fr": "Choisir mon lot →",
+      "ar": "← اختاري طردك"
+     },
+     "l1": "#lots",
+     "b2": {
+      "fr": "📐 Personnaliser mon lot",
+      "ar": "📐 تخصيص طردي"
+     },
+     "l2": "/products/personnaliser.html"
+    }
+   }
+  ],
+  "seo": {}
+ },
+ "foodbox": {
+  "sections": [
+   {
+    "id": "intro80",
+    "type": "intro",
+    "s": {
+     "label": {
+      "fr": "Boîtes alimentaires professionnelles",
+      "ar": "صناديق غذائية احترافية"
+     },
+     "title": {
+      "fr": "La livraison,\n*bien présentée*",
+      "ar": "التوصيل،\n*بمظهر احترافي*"
+     },
+     "text": {
+      "fr": "Boîtes alimentaires à 2 ou 3 compartiments pour restaurants, dark kitchens et services de livraison. Minimum 10 boîtes par commande.",
+      "ar": "صناديق غذائية بـ2 أو 3 أقسام للمطاعم والمطابخ السحابية وخدمات التوصيل. الحد الأدنى 10 صناديق لكل طلب."
+     },
+     "i1": "🎛",
+     "b1": {
+      "fr": "Personnaliser mon lot",
+      "ar": "تخصيص طردي"
+     },
+     "l1": "/products/foodbox-personnaliser.html"
+    },
+    "b": [
+     {
+      "id": "b76",
+      "type": "badge",
+      "s": {
+       "icon": "🍱",
+       "t": {
+        "fr": "2 et 3 compartiments",
+        "ar": "2 و3 أقسام"
+       }
+      }
+     },
+     {
+      "id": "b77",
+      "type": "badge",
+      "s": {
+       "icon": "🧼",
+       "t": {
+        "fr": "Alimentaire certifié",
+        "ar": "معتمد غذائياً"
+       }
+      }
+     },
+     {
+      "id": "b78",
+      "type": "badge",
+      "s": {
+       "icon": "🔒",
+       "t": {
+        "fr": "Fermeture hermétique",
+        "ar": "إغلاق محكم"
+       }
+      }
+     },
+     {
+      "id": "b79",
+      "type": "badge",
+      "s": {
+       "icon": "🚀",
+       "t": {
+        "fr": "48h en Algérie",
+        "ar": "48 ساعة في الجزائر"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "lotsfood87",
+    "type": "lots-foodbox",
+    "s": {
+     "label": {
+      "fr": "Formules & prix",
+      "ar": "الباقات والأسعار"
+     },
+     "title": {
+      "fr": "Choisis ton\n*lot idéal*",
+      "ar": "اختر\n*طردك المثالي*"
+     }
+    },
+    "b": [
+     {
+      "id": "b81",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 10 — 2 compartiments",
+       "tag": {
+        "fr": "🌱 Pour commencer",
+        "ar": "🌱 للبداية"
+       },
+       "tagline": {
+        "fr": "10 boîtes 2 compartiments.",
+        "ar": "10 صناديق بقسمين."
+       },
+       "uses": {
+        "fr": "🍜 Plat + accompagnement\n🥗 Menu simple\n🚀 Petits volumes",
+        "ar": "🍜 طبق + مرافق\n🥗 قائمة بسيطة\n🚀 أحجام صغيرة"
+       },
+       "imgs": [
+        "/assets/2compa.jpg",
+        "/assets/2compa2.jpg",
+        "/assets/2compa3.jpg"
+       ]
+      },
+      "name": "Lot 10 — 2 compartiments"
+     },
+     {
+      "id": "b82",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 20 — 2 compartiments",
+       "tag": {
+        "fr": "🔥 Le plus populaire",
+        "ar": "🔥 الأكثر طلباً"
+       },
+       "tagline": {
+        "fr": "Meilleur rapport qualité/prix.",
+        "ar": "أفضل قيمة مقابل السعر."
+       },
+       "savings": {
+        "fr": "🌿 175 DA / boîte",
+        "ar": "🌿 175 دج / صندوق"
+       },
+       "pop": {
+        "fr": "⭐ Recommandé",
+        "ar": "⭐ موصى به"
+       },
+       "featured": true,
+       "uses": {
+        "fr": "🍜 Service quotidien\n🥡 Dark kitchen\n📦 Stock régulier",
+        "ar": "🍜 خدمة يومية\n🥡 مطبخ سحابي\n📦 مخزون منتظم"
+       },
+       "imgs": [
+        "/assets/2compa2.jpg",
+        "/assets/2compa3.jpg",
+        "/assets/2compa.jpg"
+       ]
+      },
+      "name": "Lot 20 — 2 compartiments"
+     },
+     {
+      "id": "b83",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 30 — 2 compartiments",
+       "tag": {
+        "fr": "👑 Gros volumes",
+        "ar": "👑 أحجام كبيرة"
+       },
+       "tagline": {
+        "fr": "Maximum d'économies.",
+        "ar": "أقصى توفير."
+       },
+       "savings": {
+        "fr": "✨ 165 DA / boîte",
+        "ar": "✨ 165 دج / صندوق"
+       },
+       "uses": {
+        "fr": "🏪 Restaurant actif\n📦 Stock longue durée\n💰 Meilleur prix/boîte",
+        "ar": "🏪 مطعم نشط\n📦 مخزون طويل الأمد\n💰 أفضل سعر/صندوق"
+       },
+       "imgs": [
+        "/assets/2compa3.jpg",
+        "/assets/2compa.jpg",
+        "/assets/2compa2.jpg"
+       ]
+      },
+      "name": "Lot 30 — 2 compartiments"
+     },
+     {
+      "id": "b84",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 10 — 3 compartiments",
+       "tag": {
+        "fr": "🌱 Pour commencer",
+        "ar": "🌱 للبداية"
+       },
+       "tagline": {
+        "fr": "10 boîtes 3 compartiments.",
+        "ar": "10 صناديق بـ3 أقسام."
+       },
+       "uses": {
+        "fr": "🥘 Menu complet\n🥗 Plat + 2 accomp.\n🚀 Petits volumes",
+        "ar": "🥘 قائمة كاملة\n🥗 طبق + 2 مرافق\n🚀 أحجام صغيرة"
+       },
+       "imgs": [
+        "/assets/3compa.jpg",
+        "/assets/3compa2.jpg"
+       ]
+      },
+      "name": "Lot 10 — 3 compartiments"
+     },
+     {
+      "id": "b85",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 20 — 3 compartiments",
+       "tag": {
+        "fr": "🔥 Le plus populaire",
+        "ar": "🔥 الأكثر طلباً"
+       },
+       "tagline": {
+        "fr": "Meilleur rapport qualité/prix.",
+        "ar": "أفضل قيمة مقابل السعر."
+       },
+       "savings": {
+        "fr": "🌿 175 DA / boîte",
+        "ar": "🌿 175 دج / صندوق"
+       },
+       "pop": {
+        "fr": "⭐ Recommandé",
+        "ar": "⭐ موصى به"
+       },
+       "featured": true,
+       "uses": {
+        "fr": "🥘 Menus restaurants\n🥡 Dark kitchen\n📦 Service journalier",
+        "ar": "🥘 قوائم المطاعم\n🥡 مطبخ سحابي\n📦 خدمة يومية"
+       },
+       "imgs": [
+        "/assets/3compa2.jpg",
+        "/assets/3compa.jpg"
+       ]
+      },
+      "name": "Lot 20 — 3 compartiments"
+     },
+     {
+      "id": "b86",
+      "type": "lot",
+      "s": {
+       "slug": "Lot 30 — 3 compartiments",
+       "tag": {
+        "fr": "👑 Gros volumes",
+        "ar": "👑 أحجام كبيرة"
+       },
+       "tagline": {
+        "fr": "Maximum d'économies.",
+        "ar": "أقصى توفير."
+       },
+       "savings": {
+        "fr": "✨ 165 DA / boîte",
+        "ar": "✨ 165 دج / صندوق"
+       },
+       "uses": {
+        "fr": "🏪 Restaurant actif\n📦 Stock longue durée\n💰 Meilleur prix/boîte",
+        "ar": "🏪 مطعم نشط\n📦 مخزون طويل الأمد\n💰 أفضل سعر/صندوق"
+       },
+       "imgs": [
+        "/assets/3compa.jpg",
+        "/assets/3compa2.jpg"
+       ]
+      },
+      "name": "Lot 30 — 3 compartiments"
+     }
+    ]
+   },
+   {
+    "id": "trait88",
+    "type": "trait",
+    "s": {
+     "t": {
+      "fr": "Nos produits",
+      "ar": "منتجاتنا"
+     }
+    }
+   },
+   {
+    "id": "formats95",
+    "type": "formats",
+    "s": {
+     "label": {
+      "fr": "Spécifications",
+      "ar": "المواصفات"
+     },
+     "title": {
+      "fr": "Deux formats,\n*un seul objectif*",
+      "ar": "مقاسان،\n*هدف واحد*"
+     }
+    },
+    "b": [
+     {
+      "id": "b93",
+      "type": "format",
+      "s": {
+       "icon": "🍱",
+       "name": {
+        "fr": "2 compartiments",
+        "ar": "2 أقسام"
+       },
+       "dim": "22 × 15 × 6 cm",
+       "text": {
+        "fr": "Idéale pour plat + sauce ou salade. Fermeture sécurisée, résiste aux liquides.",
+        "ar": "مثالية لطبق + صلصة أو سلطة. إغلاق محكم يقاوم السوائل."
+       }
+      }
+     },
+     {
+      "id": "b94",
+      "type": "format",
+      "s": {
+       "icon": "🥘",
+       "name": {
+        "fr": "3 compartiments",
+        "ar": "3 أقسام"
+       },
+       "dim": "24 × 18 × 6 cm",
+       "text": {
+        "fr": "Menu complet : plat, accompagnement et salade. Format idéal pour dark kitchens.",
+        "ar": "قائمة كاملة: طبق رئيسي ومرافق وسلطة. مقاس مثالي للمطابخ السحابية."
+       }
+      }
+     },
+     {
+      "id": "b89",
+      "type": "atout",
+      "s": {
+       "icon": "🧼",
+       "title": {
+        "fr": "Plastique alimentaire certifié",
+        "ar": "بلاستيك غذائي معتمد"
+       },
+       "text": {
+        "fr": "Sans BPA — homologué contact alimentaire direct",
+        "ar": "خالٍ من BPA — معتمد للتلامس الغذائي"
+       }
+      }
+     },
+     {
+      "id": "b90",
+      "type": "atout",
+      "s": {
+       "icon": "🔒",
+       "title": {
+        "fr": "Fermeture snap-lock",
+        "ar": "إغلاق snap-lock"
+       },
+       "text": {
+        "fr": "Zéro fuite pendant la livraison",
+        "ar": "صفر تسرب أثناء التوصيل"
+       }
+      }
+     },
+     {
+      "id": "b91",
+      "type": "atout",
+      "s": {
+       "icon": "🌡",
+       "title": {
+        "fr": "Résiste à 80°C",
+        "ar": "تتحمل 80 درجة"
+       },
+       "text": {
+        "fr": "Adaptée aux plats chauds sortis de cuisine",
+        "ar": "مناسبة للأطباق الساخنة من المطبخ"
+       }
+      }
+     },
+     {
+      "id": "b92",
+      "type": "atout",
+      "s": {
+       "icon": "♻",
+       "title": {
+        "fr": "Légère & économique",
+        "ar": "خفيفة واقتصادية"
+       },
+       "text": {
+        "fr": "Optimisée pour réduire le coût d'emballage",
+        "ar": "محسّنة لتقليل تكلفة التغليف"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "trait96",
+    "type": "trait",
+    "s": {
+     "t": {
+      "fr": "Commander",
+      "ar": "الطلب"
+     }
+    }
+   },
+   {
+    "id": "whatsapp100",
+    "type": "whatsapp",
+    "s": {
+     "title": {
+      "fr": "Une question sur votre commande ?",
+      "ar": "سؤال عن طلبك؟"
+     },
+     "sub": {
+      "fr": "On est là pour vous aider à choisir le bon lot pour votre activité.",
+      "ar": "نحن هنا لمساعدتك في اختيار الطرد المناسب لنشاطك."
+     },
+     "note": {
+      "fr": "Nous ne confirmons une commande que lorsque nous sommes sûrs de pouvoir la livrer. Aucune mauvaise surprise.",
+      "ar": "لا نؤكد الطلب إلا عندما نكون متأكدين من إمكانية التوصيل. بدون أي مفاجآت."
+     },
+     "btn": {
+      "fr": "Contactez-nous sur WhatsApp",
+      "ar": "تواصل معنا على واتساب"
+     },
+     "phone": "213551901977"
+    },
+    "b": [
+     {
+      "id": "b97",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Lots sur mesure selon votre volume",
+        "ar": "طرود مخصصة حسب حجمك"
+       }
+      }
+     },
+     {
+      "id": "b98",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Devis rapide pour grandes quantités",
+        "ar": "عرض أسعار سريع للكميات الكبيرة"
+       }
+      }
+     },
+     {
+      "id": "b99",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Livraison 48h confirmée avant paiement",
+        "ar": "تأكيد التوصيل 48 ساعة قبل الدفع"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "pourquoi105",
+    "type": "pourquoi",
+    "s": {
+     "label": {
+      "fr": "Pourquoi FoodBox",
+      "ar": "لماذا فودبوكس"
+     },
+     "title": {
+      "fr": "Fait pour les\n*pros de la livraison*",
+      "ar": "مصنوع لـ\n*محترفي التوصيل*"
+     }
+    },
+    "b": [
+     {
+      "id": "b101",
+      "type": "carte",
+      "s": {
+       "icon": "🍱",
+       "title": {
+        "fr": "2 et 3 compartiments",
+        "ar": "2 و3 أقسام"
+       },
+       "text": {
+        "fr": "Un format pour chaque type de menu.",
+        "ar": "مقاس لكل نوع من القوائم."
+       }
+      }
+     },
+     {
+      "id": "b102",
+      "type": "carte",
+      "s": {
+       "icon": "🔒",
+       "title": {
+        "fr": "Hermétique",
+        "ar": "محكم الإغلاق"
+       },
+       "text": {
+        "fr": "Snap-lock — zéro fuite en livraison.",
+        "ar": "Snap-lock — صفر تسرب أثناء التوصيل."
+       }
+      }
+     },
+     {
+      "id": "b103",
+      "type": "carte",
+      "s": {
+       "icon": "🧼",
+       "title": {
+        "fr": "Certifié alimentaire",
+        "ar": "معتمد غذائياً"
+       },
+       "text": {
+        "fr": "Sans BPA — sûr pour tous les aliments.",
+        "ar": "خالٍ من BPA — آمن لجميع الأطعمة."
+       }
+      }
+     },
+     {
+      "id": "b104",
+      "type": "carte",
+      "s": {
+       "icon": "🚀",
+       "title": {
+        "fr": "Livraison 48h",
+        "ar": "توصيل 48 ساعة"
+       },
+       "text": {
+        "fr": "Partout en Algérie.",
+        "ar": "في كل الجزائر."
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "comparat110",
+    "type": "comparatif",
+    "s": {
+     "label": {
+      "fr": "Comparatif",
+      "ar": "المقارنة"
+     },
+     "title": {
+      "fr": "Quel lot pour *toi ?*",
+      "ar": "أي طرد *يناسبك؟*"
+     },
+     "c1": {
+      "fr": "Lot 10",
+      "ar": "طرد 10"
+     },
+     "c2": {
+      "fr": "Lot 20 ⭐",
+      "ar": "طرد 20 ⭐"
+     },
+     "c3": {
+      "fr": "Lot 30",
+      "ar": "طرد 30"
+     }
+    },
+    "b": [
+     {
+      "id": "b106",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Nombre de boîtes",
+        "ar": "عدد الصناديق"
+       },
+       "v1": {
+        "fr": "10",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "20",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "30",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b107",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Prix",
+        "ar": "السعر"
+       },
+       "v1": {
+        "fr": "1 850 DA",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "3 500 DA",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "4 950 DA",
+        "ar": ""
+       },
+       "price": true
+      }
+     },
+     {
+      "id": "b108",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Prix / boîte",
+        "ar": "السعر/صندوق"
+       },
+       "v1": {
+        "fr": "185 DA",
+        "ar": ""
+       },
+       "v2": {
+        "fr": "175 DA",
+        "ar": ""
+       },
+       "v3": {
+        "fr": "165 DA",
+        "ar": ""
+       }
+      }
+     },
+     {
+      "id": "b109",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Type",
+        "ar": "النوع"
+       },
+       "v1": {
+        "fr": "2 ou 3 comp.",
+        "ar": "2 أو 3 أقسام"
+       },
+       "v2": {
+        "fr": "2 ou 3 comp.",
+        "ar": "2 أو 3 أقسام"
+       },
+       "v3": {
+        "fr": "2 ou 3 comp.",
+        "ar": "2 أو 3 أقسام"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "avis114",
+    "type": "avis",
+    "s": {
+     "label": {
+      "fr": "Ils adorent",
+      "ar": "آراء العملاء"
+     },
+     "title": {
+      "fr": "Ce qu'ils *disent*",
+      "ar": "ماذا *يقولون*"
+     }
+    },
+    "b": [
+     {
+      "id": "b111",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Mes clients adorent la présentation. Les boîtes 3 comp. sont parfaites pour mes menus.",
+        "ar": "عملاؤي يحبون طريقة التقديم. صناديق 3 أقسام مثالية لقوائمي."
+       },
+       "name": "Karim B.",
+       "loc": "Alger",
+       "stars": 5,
+       "icon": "🍜",
+       "bg": "#e0f2f1"
+      }
+     },
+     {
+      "id": "b112",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Zéro fuite depuis qu'on est passé aux FoodBox. Livraison reçue en 2 jours.",
+        "ar": "صفر تسرب منذ أن انتقلنا إلى فودبوكس. التوصيل وصل خلال يومين."
+       },
+       "name": "Nadia R.",
+       "loc": "Oran",
+       "stars": 5,
+       "icon": "🏪",
+       "bg": "#d6e0d2"
+      }
+     },
+     {
+      "id": "b113",
+      "type": "avis",
+      "s": {
+       "text": {
+        "fr": "Rapport qualité/prix imbattable pour le lot 20. Je recommande vivement.",
+        "ar": "نسبة الجودة/السعر لا تُقارن في طرد 20. أنصح بشدة."
+       },
+       "name": "Yacine M.",
+       "loc": "Constantine",
+       "stars": 5,
+       "icon": "🥡",
+       "bg": "#fff0ec"
+      }
+     }
+    ]
+   },
+   {
+    "id": "appel115",
+    "type": "appel",
+    "s": {
+     "title": {
+      "fr": "Votre présentation\n*fait la différence.*",
+      "ar": "طريقة تقديمك\n*تصنع الفرق.*"
+     },
+     "text": {
+      "fr": "Commandez maintenant et recevez vos boîtes sous 48h.",
+      "ar": "اطلب الآن واستلم صناديقك خلال 48 ساعة."
+     },
+     "b1": {
+      "fr": "Choisir mon lot →",
+      "ar": "← اختر طردك"
+     },
+     "l1": "#lots"
+    }
+   }
+  ],
+  "seo": {}
+ },
+ "produit": {
+  "sections": [
+   {
+    "id": "fiche118",
+    "type": "fiche",
+    "s": {},
+    "b": [
+     {
+      "id": "b116",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Paiement à la livraison",
+        "ar": "الدفع عند الاستلام"
+       }
+      }
+     },
+     {
+      "id": "b117",
+      "type": "ligne",
+      "s": {
+       "t": {
+        "fr": "Livraison partout en Algérie avec Yalidine, à domicile ou au bureau",
+        "ar": "التوصيل إلى كل ولايات الجزائر مع Yalidine، للمنزل أو للمكتب"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "seo": {}
+ }
+}

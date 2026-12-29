@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const multer = require('multer');
 const sharp = require('sharp');
 const { findInCatalog } = require('./pricing');
+const r2 = require('./r2');
 
 const ROOT = path.join(__dirname, '..');
 const BUCKET = 'nidly-produits';
@@ -62,7 +63,7 @@ function imagesOf(p) {
 }
 
 module.exports = function registerCatalog(app, deps) {
-  const { supabase, authMiddleware, userError, sendError } = deps;
+  const { supabase, authMiddleware, userError, sendError, pages } = deps;
 
   // Données de démo quand Supabase n'est pas configuré (dev local)
   const mem = {
@@ -201,9 +202,11 @@ module.exports = function registerCatalog(app, deps) {
 
   // Page d'un produit. Le titre, la photo et le prix sont écrits par le serveur pour
   // que le lien partagé (WhatsApp, Facebook, Instagram) affiche le bon aperçu.
+  const productFile = () => fs.promises.readFile(path.join(ROOT, 'products', 'produit.html'), 'utf8');
+  const productData = (product) => `<script>window.NIDLY_PRODUCT = ${JSON.stringify(product).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')};</script>`;
   app.get('/p/:slug', async (req, res) => {
     try {
-      let html = await fs.promises.readFile(path.join(ROOT, 'products', 'produit.html'), 'utf8');
+      let html = await productFile();
       let product = null, failed = false;
       try {
         const all = await readPublic();
@@ -223,15 +226,22 @@ module.exports = function registerCatalog(app, deps) {
 <meta property="og:title" content="${escHtml(`${product.name} — ${product.price} DA`)}">
 <meta property="og:description" content="${escHtml(desc)}">
 <meta property="og:url" content="${escHtml(host + product.url)}">${img ? `\n<meta property="og:image" content="${escHtml(img)}">` : ''}`;
-        const data = JSON.stringify(product).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ');
         html = html
           .replace(/<!--META-->[\s\S]*?<!--\/META-->/, () => meta)
-          .replace('<!--DATA-->', () => `<script>window.NIDLY_PRODUCT = ${data};</script>`);
+          .replace('<!--DATA-->', () => productData(product));
       }
+      if (pages) html = await pages.applyProduct(html); // sections ajoutées dans l'éditeur
       res.setHeader('Cache-Control', 'no-cache');
       res.status(product || failed ? 200 : 404).type('html').send(html);
     } catch (err) { sendError(res, err, 'Page indisponible'); }
   });
+
+  // Un vrai produit pour l'aperçu de l'éditeur de pages
+  async function samplePage() {
+    const all = await readPublic(), list = all.products.filter(p => !p.page_url && visible(all, p));
+    const product = list.length ? publicProduct(all, list[0]) : { id: 'exemple', name: 'Exemple de produit', price: 1500, desc: 'La description de ton produit.', images: [], lots: [], sold_out: false, left: null };
+    return (await productFile()).replace('<!--DATA-->', () => productData(product));
+  }
 
   // ── Stock ──────────────────────────────────────────────────────────────────
   // items → { "l:<id>": quantité } pour les articles dont le stock est suivi
@@ -318,7 +328,8 @@ module.exports = function registerCatalog(app, deps) {
   }
 
   // ── Photos ─────────────────────────────────────────────────────────────────
-  // Gardées dans Supabase Storage : le disque de l'hébergeur est vidé à chaque mise en ligne.
+  // Envoyées chez Cloudflare R2 si les clés sont sur l'hébergeur (server/r2.js), sinon dans
+  // Supabase Storage. Jamais sur le disque de l'hébergeur : il est vidé à chaque mise en ligne.
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1 } }).single('photo');
   async function preparePhoto(buf) {
     try {
@@ -335,6 +346,7 @@ module.exports = function registerCatalog(app, deps) {
   }
   async function storePhoto({ buf, ext, type }) {
     const name = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+    if (r2.ready()) return r2.put(name, buf, type);
     if (!supabase) {
       const dir = path.join(ROOT, 'assets', 'products');
       await fs.promises.mkdir(dir, { recursive: true });
@@ -356,7 +368,9 @@ module.exports = function registerCatalog(app, deps) {
     try {
       const all = await readAll();
       const used = new Set(all.products.flatMap(imagesOf));
-      const gone = urls.filter(u => u && !used.has(u));
+      const gone = [];
+      for (const u of urls) if (u && !used.has(u) && !(pages && await pages.usesImage(u))) gone.push(u);
+      for (const u of gone) if (r2.ready()) await r2.remove(u);
       if (!supabase) {
         for (const u of gone) if (/^\/assets\/products\/[\w.-]+$/.test(u)) fs.unlink(path.join(ROOT, u), () => {});
         return;
@@ -364,6 +378,15 @@ module.exports = function registerCatalog(app, deps) {
       const names = gone.map(u => u.match(new RegExp(`/object/public/${BUCKET}/([\\w.-]+)$`))?.[1]).filter(Boolean);
       if (names.length) await supabase.storage.from(BUCKET).remove(names);
     } catch (e) { console.warn('Photos non effacées :', e.message); }
+  }
+
+  // Photos déjà envoyées dans Supabase, pour les réutiliser dans l'éditeur de pages
+  async function listPhotos() {
+    if (!supabase) return [];
+    const box = supabase.storage.from(BUCKET);
+    const { data, error } = await box.list('', { limit: 500, sortBy: { column: 'created_at', order: 'desc' } });
+    if (error) throw error;
+    return (data || []).filter(f => /\.(jpe?g|png|webp)$/i.test(f.name)).map(f => box.getPublicUrl(f.name).data.publicUrl);
   }
 
   app.post('/api/admin/products/photo', authMiddleware, (req, res) => {
@@ -609,5 +632,5 @@ module.exports = function registerCatalog(app, deps) {
     }
   }
 
-  return { loadForOrder, unavailableItems, reserveStock, releaseStock, orderChanged, orderDeleted };
+  return { samplePage, listPhotos, loadForOrder, unavailableItems, reserveStock, releaseStock, orderChanged, orderDeleted };
 };

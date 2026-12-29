@@ -46,6 +46,7 @@ const NAV_LINKS = [
   ['messages.html', 'Messages'],
   ['preparation.html', 'Préparation'],
   ['products.html', 'Produits'],
+  ['editeur.html', 'Personnaliser'],
   ['settings.html', 'Réglages'],
   ['admins.html', 'Admins']
 ];
@@ -156,6 +157,35 @@ function fallbackCopy(text) {
   try { ok = document.execCommand('copy'); } catch { /* ignore */ }
   ta.remove();
   return ok;
+}
+
+// ── Photos ────────────────────────────────────────────────────────────────────
+// Réduit la photo sur l'appareil avant l'envoi (plus rapide avec une petite connexion),
+// puis l'envoie. Renvoie son adresse.
+async function shrinkPhoto(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 600000) return file;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'), png = file.type === 'image/png';
+    if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, png ? 'image/png' : 'image/jpeg', .86));
+    return out && out.size < file.size ? out : file;
+  } catch { return file; }
+}
+async function uploadPhoto(file) {
+  const fd = new FormData();
+  fd.append('photo', await shrinkPhoto(file), 'photo.jpg');
+  let res;
+  try { res = await fetch(API_URL + '/api/admin/products/photo', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }); }
+  catch { throw new ApiError('Photo non envoyée : vérifie ta connexion', 0); }
+  if (res.status === 401) { logout(); throw new ApiError('Session expirée', 401); }
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(d.message || 'Photo non envoyée', res.status, d);
+  return d.url;
 }
 
 // ── Overlays / dialogues ──────────────────────────────────────────────────────
