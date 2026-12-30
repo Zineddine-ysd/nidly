@@ -157,6 +157,7 @@ function carte(o) {
         <span class="spacer"></span>
         ${r ? '<button class="link" type="button" data-act="retirer" title="Si le message n\'est finalement pas parti">Pas envoyé ?</button>' : ''}
         ${o.ajoute ? '<button class="link" type="button" data-act="enlever">Remettre de côté</button>' : ''}
+        ${o.tracking ? `<a class="btn-xs btn-xs-copy" href="orders.html?refaire=${encodeURIComponent(o.tracking)}" target="_blank" rel="noopener" title="Le client dit oui : ouvre une commande déjà remplie avec ses infos">♻️ Refaire le colis</a>` : ''}
         <button class="btn-xs btn-xs-wa" type="button" data-act="wa">${WA_ICON} WhatsApp</button>
       </div>
     </div>

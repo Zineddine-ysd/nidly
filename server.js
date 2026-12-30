@@ -1764,6 +1764,12 @@ require('./server/retours')(app, { supabase, authMiddleware, sms, userError, sen
 const catalog = require('./server/catalog')(app, { supabase, authMiddleware, userError, sendError, pages });
 pageDeps.catalog = catalog;
 
+// ─── Refaire un colis à partir d'un ancien (page « Commandes » de l'admin) ───
+require('./server/anciens')(app, {
+  supabase, authMiddleware, userError, sendError, catalog, rowToOrder, dbListOrderRows, dbGetOrderRow,
+  yalStatusGroup, yalDateToIso, yalidineConfigured, yalidineRequest, yalError, unwrapOne
+});
+
 // ─── Notifications push (nouvelles commandes BaridiMob) ──────────────────────
 const push = require('./server/push')(app, { supabase, authMiddleware });
 

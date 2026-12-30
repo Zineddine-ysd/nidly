@@ -6,6 +6,18 @@
 <title>Commandes — Admin Nidly</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css">
+<style>
+.ancien-box { background: var(--cream2); border-radius: var(--radius-sm); padding: .8rem 1rem; }
+.ancien-list { max-height: 15rem; overflow-y: auto; }
+.ancien-list:not(:empty) { margin-top: .5rem; }
+.ancien-list .form-hint { padding: .2rem 0; }
+.ancien { display: block; width: 100%; text-align: left; background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .5rem .7rem; margin-bottom: .35rem; cursor: pointer; font-size: .84rem; color: var(--charcoal); overflow-wrap: anywhere; }
+.ancien:hover, .ancien:focus-visible { border-color: var(--terracotta); outline: none; }
+.ancien:disabled { opacity: .6; cursor: default; }
+.ancien small { display: block; color: var(--bark); font-size: .76rem; margin-top: .15rem; }
+.ancien .badge { float: right; margin-left: .5rem; }
+#ofYalWarn ul { margin: .2rem 0 0 1.1rem; }
+</style>
 </head>
 <body>
 
@@ -17,7 +29,14 @@
   <div class="dialog wide">
     <h3 id="ofTitle">Nouvelle commande</h3>
     <p class="desc" id="ofDesc"></p>
-    <div id="ofYalWarn"></div>
+    <div class="ancien-box" id="ofAncienBox">
+      <div class="form-group">
+        <label for="ofAncienQ">♻️ Reprendre un ancien colis <small>nom, téléphone ou numéro de suivi</small></label>
+        <input type="search" id="ofAncienQ" placeholder="ex : 0550123456" autocomplete="off">
+      </div>
+      <div class="ancien-list" id="ofAncienList"></div>
+    </div>
+    <div id="ofYalWarn" style="margin-top:.8rem;"></div>
 
     <div class="section-title">Client</div>
     <div class="form-row">
@@ -489,6 +508,7 @@ function renderOrder(o, term) {
     actions += `<button class="btn-action btn-cancel" data-action="status" data-status="${tracked ? 'shipped' : 'confirmed'}">↺ Réouvrir</button>`;
   }
   actions += '<button class="btn-action btn-edit" data-action="edit">✏️ Modifier</button>';
+  if (estAncien(o)) actions += '<button class="btn-action btn-edit" data-action="refaire" title="Nouvelle commande déjà remplie avec les infos de celle-ci">♻️ Refaire le colis</button>';
 
   return `
     <article class="order-card${selected.has(String(o.id)) ? ' selected' : ''}" data-id="${esc(o.id)}" data-status="${esc(o.status)}">
@@ -944,8 +964,10 @@ async function downloadLabels(orders) {
 // ── Formulaire commande (création / modification) ────────────────────────────
 let ofMode = 'create';
 let ofOrder = null;
+let ofModele = null;  // ancien colis repris (création seulement)
 let ofFeeManual = false;
 let ofWilayaToken = 0;
+let ofOuverture = 0;  // une lecture lente ne doit pas remplir un formulaire rouvert entre-temps
 
 function ofEl(id) { return document.getElementById(id); }
 
@@ -993,8 +1015,10 @@ function updateOfTotals() {
 
 async function fillWilayaSelect(selectedId) {
   const sel = ofEl('ofWilaya');
+  const ouverture = ofOuverture;
   try {
     const wilayas = await getWilayasRef();
+    if (ouverture !== ofOuverture) return;
     sel.innerHTML = '<option value="">— Choisir la wilaya —</option>' + wilayas.map(w =>
       `<option value="${esc(w.id)}" data-name="${esc(w.name)}">${esc(w.name)} (${String(w.id).padStart(2, '0')})</option>`).join('');
     if (selectedId) sel.value = String(selectedId);
@@ -1065,45 +1089,133 @@ function recomputeFee(force = false) {
   updateOfTotals();
 }
 
-async function openOrderForm(order = null) {
+async function openOrderForm(order = null, modele = null) {
+  const ouverture = ++ofOuverture;
+  ofWilayaToken++;
   ofMode = order ? 'edit' : 'create';
   ofOrder = order;
+  ofModele = modele;
   ofFeeManual = !!order;
-  const c = order?.customer || {};
-  ofEl('ofTitle').textContent = order ? `✏️ Modifier la commande #${shortId(order.id)}` : '➕ Nouvelle commande';
-  ofEl('ofDesc').textContent = order ? `Créée le ${fmtDateTime(order.createdAt)}` : 'Ajout manuel (téléphone, Instagram, WhatsApp…)';
+  const src = order || modele;
+  const c = src?.customer || {};
+  ofEl('ofTitle').textContent = order ? `✏️ Modifier la commande #${shortId(order.id)}` : modele ? '♻️ Refaire un colis' : '➕ Nouvelle commande';
+  ofEl('ofDesc').textContent = order ? `Créée le ${fmtDateTime(order.createdAt)}`
+    : modele ? `Rempli avec ${ancienNom(modele)}. Vérifie, puis enregistre : l'ancien ne change pas.`
+    : 'Ajout manuel (téléphone, Instagram, WhatsApp…)';
   ofEl('ofYalWarn').innerHTML = order?.yalidine_tracking
     ? `<div class="banner banner-info">📦 Colis Yalidine <b>${esc(order.yalidine_tracking)}</b> (${esc(order.yalidine_status || '—')}). Tes modifications peuvent être renvoyées à Yalidine tant que le colis est « En préparation ».</div>`
     : '';
+  ofEl('ofAncienBox').style.display = order ? 'none' : '';
+  ofEl('ofAncienQ').value = '';
+  ofEl('ofAncienList').innerHTML = '';
   ofEl('ofName').value = c.name || '';
   ofEl('ofPhone').value = c.phone || '';
-  ofEl('ofType').value = order?.shipping_type === 'maison' ? 'maison' : 'desk';
-  ofEl('ofAddress').value = order?.shipping_type === 'maison' ? (c.address || '') : '';
-  ofEl('ofFee').value = order ? (order.shipping_price || 0) : 0;
-  ofEl('ofFeeHint').textContent = order ? 'actuel' : 'auto';
-  ofEl('ofNotes').value = order?.notes || '';
-  ofEl('ofPay').value = ['baridimob', 'baridimob_paid'].includes(order?.payment_method) ? order.payment_method : 'cod';
+  ofEl('ofType').value = src?.shipping_type === 'maison' ? 'maison' : 'desk';
+  ofEl('ofAddress').value = src?.shipping_type === 'maison' ? (c.address || '') : '';
+  ofEl('ofFee').value = src ? (src.shipping_price || 0) : 0;
+  ofEl('ofFeeHint').textContent = order ? 'actuel' : modele ? "comme l'ancien" : 'auto';
+  // Les notes de l'ancien ne suivent pas : elles parlaient de l'autre commande
+  ofEl('ofNotes').value = order?.notes || (modele ? `Refait à partir de ${ancienNom(modele)}` : '');
+  // « Payé » ne se reprend jamais tout seul : à choisir à la main
+  ofEl('ofPay').value = modele && modele.payment_method === 'baridimob_paid' ? ''
+    : ['baridimob', 'baridimob_paid'].includes(src?.payment_method) ? src.payment_method : 'cod';
   ofEl('ofStatusGroup').style.display = order ? '' : 'none';
   if (order) ofEl('ofStatus').value = order.status;
   ofEl('ofConfirmRow').style.display = order ? 'none' : '';
   ofEl('ofSyncRow').style.display = order?.yalidine_tracking ? '' : 'none';
   ofEl('ofSyncYal').checked = !!order?.yalidine_tracking && yalGroup(order.yalidine_status) === 'preparation';
   ofEl('ofItems').innerHTML = '';
-  (order?.items?.length ? order.items : [{}]).forEach(addItemRow);
+  (src?.items?.length ? src.items : [{}]).forEach(addItemRow);
   toggleOfType();
+  setSubmitLabel();
   ofEl('ofCommune').innerHTML = '<option value="">Choisir la wilaya d\'abord</option>';
   ofEl('ofBureau').innerHTML = '<option value="">Choisir la wilaya d\'abord</option>';
   openOverlay('orderFormOverlay');
-  loadCatalog();
-  let wid = order?.wilaya_id;
+  ofEl('orderFormOverlay').firstElementChild.scrollTop = 0;
+  const catalogue = loadCatalog();
+  let wid = src?.wilaya_id;
   await fillWilayaSelect(wid);
-  if (order && !wid && order.wilaya_name) {
-    const w = (REF.wilayas || []).find(x => normTxt(x.name) === normTxt(order.wilaya_name));
+  if (ouverture !== ofOuverture) return;
+  if (src && !ofEl('ofWilaya').value && src.wilaya_name) {
+    const w = (REF.wilayas || []).find(x => normTxt(x.name) === normTxt(src.wilaya_name));
     if (w) { ofEl('ofWilaya').value = String(w.id); wid = w.id; }
   }
-  if (order && wid) await onWilayaChange({ communeId: order.commune_id, communeName: order.commune_name, centerId: order.stopdesk_id, keepFee: true });
+  // Ancien colis : tarif de livraison d'aujourd'hui, pas celui d'avant
+  if (src && wid) await onWilayaChange({ communeId: src.commune_id, communeName: src.commune_name, centerId: src.stopdesk_id, keepFee: !!order });
+  if (ouverture !== ofOuverture) return;
   updateOfTotals();
-  ofEl('ofName').focus();
+  if (modele) { await catalogue; if (ouverture === ofOuverture) await avertirModele(modele, ouverture); }
+  else if (!ofEl('orderFormOverlay').contains(document.activeElement)) ofEl('ofName').focus();
+}
+
+function setSubmitLabel() {
+  ofEl('ofSubmit').textContent = ofModele && yalConfigured && ofEl('ofConfirmNow').checked ? '✓ Enregistrer et préparer l\'envoi' : '✓ Enregistrer';
+}
+
+// ── Refaire un colis à partir d'un ancien ────────────────────────────────────
+let anciens = null, anciensLe = 0, anciensLecture = null;
+const estAncien = o => !!o.yalidine_tracking || ['delivered', 'returned', 'cancelled'].includes(o.status);
+const ancienNom = o => `${o.yalidine_tracking || `la commande #${shortId(o.id)}`}${o.createdAt ? ` du ${fmtDate(o.createdAt)}` : ''}`;
+const ancienEtat = o => o.yalidine_status || statusLabel(o.status);
+
+function refaireColis(o) { return openOrderForm(null, o); }
+
+// Lit l'ancien colis en entier (commande de l'admin, sinon Yalidine), puis remplit le formulaire
+async function reprendre(ref) {
+  const ouverture = ofOuverture;
+  const o = await api(`/api/anciens/${encodeURIComponent(ref)}`);
+  if (ouverture === ofOuverture) await refaireColis(o);
+}
+
+// Liste lue une fois pour toute la recherche (puis relue si elle a plus de 5 minutes)
+async function lireAnciens() {
+  if (anciens && Date.now() - anciensLe < 300000) return anciens;
+  anciensLecture = anciensLecture || api('/api/anciens').then(l => { anciens = l; anciensLe = Date.now(); return l; }).finally(() => { anciensLecture = null; });
+  return anciensLecture;
+}
+
+async function chercherAnciens() {
+  const box = ofEl('ofAncienList');
+  const q = ofEl('ofAncienQ').value.trim();
+  if (q.length < 3) { box.innerHTML = ''; return; }
+  if (!anciens) box.innerHTML = '<div class="form-hint">Recherche…</div>';
+  let liste;
+  try { liste = await lireAnciens(); }
+  catch (err) { box.innerHTML = `<div class="form-hint" style="color:#C62828;">❌ ${esc(err.message)}</div>`; return; }
+  if (ofEl('ofAncienQ').value.trim() !== q) return;
+  const trouves = liste.filter(o => matchesSearch(o, q));
+  const suivi = /^[a-z]{2,5}-\w{4,}$/i.test(q) && !trouves.length;
+  box.innerHTML = trouves.slice(0, 8).map(o => `
+    <button type="button" class="ancien" data-ref="${esc(o.id)}">${statusBadge(o.status)}<b dir="auto">${hl(o.customer.name || 'Sans nom', q)}</b> · ${hl(String(o.customer.phone || '').replace(/\s+/g, ''), q)}
+      <small>${esc((o.items || []).map(i => `${i.name} ×${i.qty}`).join(', ') || '—')} · ${esc([o.commune_name, o.wilaya_name].filter(Boolean).join(', '))}</small>
+      <small>${hl(ancienNom(o), q)}</small></button>`).join('')
+    + (trouves.length > 8 ? `<div class="form-hint">Et ${trouves.length - 8} de plus : précise le nom ou le numéro.</div>` : '')
+    + (suivi && yalConfigured ? `<button type="button" class="ancien" data-ref="${esc(q)}"><b>🔎 Chercher ${esc(q)} chez Yalidine</b><small>Pas dans les commandes de l'admin</small></button>`
+      : !trouves.length ? '<div class="form-hint">Rien dans les commandes de l\'admin. Pour un colis créé directement chez Yalidine, mets son numéro de suivi complet.</div>' : '');
+}
+
+const enCours = phone => api(`/api/anciens/en-cours?phone=${encodeURIComponent(phone)}`);
+const enCoursTxt = l => l.map(o => `${o.yalidine_tracking || `commande #${shortId(o.id)}`} (${ancienEtat(o)})`).join(', ');
+
+// Ce qu'il faut regarder avant d'enregistrer
+async function avertirModele(m, ouverture) {
+  const w = [];
+  try {
+    const l = await enCours(m.customer?.phone || '');
+    if (l.length) w.push(`<b>Ce numéro a déjà ${l.length > 1 ? 'des colis' : 'un colis'} en cours</b> : ${esc(enCoursTxt(l))}.`);
+  } catch { /* revérifié à l'enregistrement */ }
+  if (ouverture !== ofOuverture) return;
+  if (m.payment_method === 'baridimob_paid') w.push("Il n'y avait rien à encaisser sur l'ancien colis (payé d'avance ou offert) : <b>choisis le paiement</b> de celui-ci.");
+  if (m.prix_a_verifier) w.push(`Yalidine donne seulement le total des articles (${esc(fmtDA(m.ancien_total))}) : <b>vérifie les prix</b>.`);
+  if ((m.items || []).some(i => i.to_check)) w.push("Un article de l'ancienne commande n'était pas dans ton catalogue : <b>vérifie l'article et le prix</b>.");
+  if ((m.items || []).some(isPricePending)) w.push('Mets le <b>prix du lot perso</b>.');
+  const prix = (m.items || []).map(i => [i, catalog.find(p => normTxt(p.name) === normTxt(i.name))]).filter(([i, p]) => p && Number(i.price) > 0 && Number(i.price) !== Number(p.price));
+  if (prix.length && !m.prix_a_verifier) w.push(`Prix gardé de l'ancien colis : ${prix.map(([i, p]) => `${esc(i.name)} à ${esc(fmtDA(i.price))} (aujourd'hui ${esc(fmtDA(p.price))})`).join(', ')}.`);
+  if (!m.shipping_price && ofEl('ofFee').value > 0) w.push("La livraison était à 0 DA sur l'ancien colis, ici c'est le tarif normal. Pour l'offrir : mets 0 et coche « Livraison gratuite » à l'envoi.");
+  if (m.shipping_type !== 'maison' && !ofEl('ofBureau').value) w.push("Le bureau de l'ancien colis n'est plus dans la liste : <b>choisis un bureau</b>.");
+  if (!ofEl('ofWilaya').value) w.push('<b>Choisis la wilaya</b>.');
+  else if (m.shipping_type === 'maison' && !ofEl('ofCommune').value) w.push('<b>Choisis la commune</b>.');
+  ofEl('ofYalWarn').innerHTML = w.length ? `<div class="banner banner-warn">⚠️ À regarder avant d'enregistrer<ul>${w.map(x => `<li>${x}</li>`).join('')}</ul></div>` : '';
 }
 
 async function submitOrderForm() {
@@ -1137,6 +1249,7 @@ async function submitOrderForm() {
     if (!cid) return showToast('⚠️ Choisis la commune');
     if (!address) return showToast('⚠️ Adresse requise pour la livraison à domicile');
   }
+  if (!ofEl('ofPay').value) return showToast('⚠️ Choisis le paiement');
   const body = {
     customer: { name, phone, address },
     wilaya_id: parseInt(wid, 10), wilaya_name, commune_id, commune_name,
@@ -1148,15 +1261,26 @@ async function submitOrderForm() {
     payment_method: ofEl('ofPay').value
   };
 
+  const modele = ofModele;
+  let aEnvoyer = null;
   btn.disabled = true; btn.textContent = '⏳ Enregistrement…';
   try {
     if (ofMode === 'create') {
+      if (modele) {
+        const l = await enCours(phone);
+        if (l.length && !await confirmDialog({
+          title: 'Créer quand même un autre colis ?',
+          text: `Ce numéro a déjà ${l.length > 1 ? 'des colis' : 'un colis'} en cours : ${enCoursTxt(l)}.`,
+          okLabel: 'Créer quand même', danger: true
+        })) return;
+      }
       let created = await api('/api/orders', { method: 'POST', body });
       if (ofEl('ofConfirmNow').checked) {
         created = await api(`/api/orders/${encodeURIComponent(created.id)}/status`, { method: 'PATCH', body: { status: 'confirmed' } });
       }
       replaceOrder(created);
       showToast('✅ Commande créée');
+      if (modele && yalConfigured && created.status === 'confirmed') aEnvoyer = created;
     } else {
       body.status = ofEl('ofStatus').value;
       body.sync_yalidine = !!ofOrder?.yalidine_tracking && ofEl('ofSyncYal').checked;
@@ -1166,10 +1290,11 @@ async function submitOrderForm() {
       else showToast('✅ Commande mise à jour');
     }
     closeOverlay('orderFormOverlay');
+    if (aEnvoyer) openSendModal(aEnvoyer); // le colis part seulement quand il clique « Créer le colis »
   } catch (err) {
     showToast('❌ ' + err.message, 5000);
   } finally {
-    btn.disabled = false; btn.textContent = '✓ Enregistrer';
+    btn.disabled = false; setSubmitLabel();
   }
 }
 
@@ -1187,6 +1312,7 @@ document.getElementById('ordersList').addEventListener('click', e => {
     case 'status': changeStatus(o, el.dataset.status, el); break;
     case 'send-yal': openSendModal(o); break;
     case 'edit': openOrderForm(o); break;
+    case 'refaire': refaireColis(o); break;
     case 'delete': deleteOrder(o); break;
     case 'label': downloadLabel(o.yalidine_label, `bordereau-${o.yalidine_tracking}.pdf`); break;
     case 'refresh-yal': refreshOne(o, el); break;
@@ -1261,6 +1387,16 @@ document.getElementById('bulkStart').addEventListener('click', runBulkSend);
 document.getElementById('bulkClose').addEventListener('click', () => { if (!bulkRunning) closeOverlay('bulkOverlay'); });
 
 ofEl('ofSubmit').addEventListener('click', submitOrderForm);
+ofEl('ofConfirmNow').addEventListener('change', setSubmitLabel);
+let ancienTimer = null;
+ofEl('ofAncienQ').addEventListener('input', () => { clearTimeout(ancienTimer); ancienTimer = setTimeout(chercherAnciens, 250); });
+ofEl('ofAncienList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ref]');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try { await reprendre(b.dataset.ref); }
+  catch (err) { b.disabled = false; showToast('❌ ' + err.message, 5000); }
+});
 ofEl('ofWilaya').addEventListener('change', () => onWilayaChange());
 ofEl('ofCommune').addEventListener('change', () => { ofFeeManual = false; recomputeFee(); });
 ofEl('ofType').addEventListener('change', () => { toggleOfType(); ofFeeManual = false; recomputeFee(); });
@@ -1317,6 +1453,13 @@ setInterval(updatePageSub, 30000);
   yalConfigured = !!CONFIG?.yalidine_configured;
   renderConfigBanners('configBanner');
   await loadOrders();
+  const ref = params.get('refaire'); // depuis « Colis retournés »
+  if (ref) {
+    history.replaceState(null, '', location.pathname);
+    showToast('♻️ Lecture de l\'ancien colis…');
+    try { await reprendre(ref); }
+    catch (err) { showToast('❌ ' + err.message, 6000); }
+  }
   const editId = params.get('edit');
   if (editId) {
     const o = allOrders.find(x => String(x.id) === editId);
