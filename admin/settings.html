@@ -84,7 +84,7 @@
     <div class="placeholders" id="placeholders" style="margin-bottom:1rem;"></div>
     <div class="tpl-grid" id="templates"></div>
     <div class="section-title" id="sms">Textes SMS</div>
-    <p class="form-hint" style="margin-bottom:.5rem;">Envoyés par les boutons SMS des pages Commandes et Colis arrivés, depuis ton téléphone Android. Garde-les courts : au-delà de 160 caractères sans accents (70 avec accents ou emojis), le SMS compte double.</p>
+    <p class="form-hint" style="margin-bottom:.5rem;">Envoyés par les boutons SMS des pages Commandes, Colis arrivés et Colis retournés, depuis ton téléphone Android. Pour les colis retournés, {client} est le nom du client et {raison} la raison du retour. Garde-les courts : au-delà de 160 caractères sans accents (70 avec accents ou emojis), le SMS compte double.</p>
     <div class="tpl-grid" id="smsTemplates"></div>
   </div>
 
@@ -157,7 +157,8 @@ const TPL_META = [
 const SMS_META = [
   ['confirm', '📱 SMS de confirmation'],
   ['reminder', '📱 SMS de rappel'],
-  ['arrived', '📦 SMS colis arrivé (page Colis arrivés)']
+  ['arrived', '📦 SMS colis arrivé (page Colis arrivés)'],
+  ['returned', '↩️ Message colis retourné (page Colis retournés, SMS et WhatsApp)']
 ];
 const PLACEHOLDERS = ['prenom', 'nom', 'boutique', 'articles', 'articles_ligne', 'total', 'sous_total', 'frais', 'livraison', 'bureau', 'bureau_txt', 'wilaya', 'commune', 'adresse', 'tracking', 'lien_suivi', 'commande', 'statut', 'paiement', 'montant_a_payer', 'infos_baridimob'];
 const SAMPLE_ORDER = {
@@ -198,7 +199,7 @@ function currentDraft() {
 
 function refreshPreviews() {
   const draft = currentDraft();
-  const vars = orderVars(SAMPLE_ORDER, { ...SETTINGS, ...draft });
+  const vars = { ...orderVars(SAMPLE_ORDER, { ...SETTINGS, ...draft }), raison: "elle n'a pas été récupérée au bureau de livraison" };
   TPL_META.forEach(([k]) => {
     document.getElementById('prev-' + k).textContent = fillTemplate(draft.wa_templates[k], vars);
   });

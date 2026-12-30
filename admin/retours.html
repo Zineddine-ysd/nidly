@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Colis retournés — Admin Nidly</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+<style>
+.drop { display: block; border: 2px dashed var(--border); border-radius: var(--radius); background: var(--white); padding: 1.6rem 1rem; text-align: center; color: var(--bark); cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--terracotta); background: #FBF8F4; }
+.drop b { color: var(--charcoal); }
+.drop small { display: block; margin-top: .3rem; font-size: .78rem; }
+.toolbar { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: 1.2rem 0 .7rem; }
+.toolbar h2 { font-family: 'Cormorant Garamond', serif; font-size: 1.45rem; font-weight: 600; }
+.toolbar .spacer { flex: 1; }
+.client { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem; margin-bottom: .7rem; display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) minmax(0, 1.35fr); gap: .4rem .9rem; align-items: start; }
+.client > input { margin-top: .25rem; width: 1.05rem; height: 1.05rem; accent-color: var(--terracotta); }
+.client.off { background: #FDFBF8; }
+.client .name { font-weight: 600; text-align: left; }
+.client .line { font-size: .8rem; color: var(--bark); margin-top: .15rem; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.pill { display: inline-block; font-size: .7rem; padding: .15rem .55rem; border-radius: 999px; background: var(--cream2); color: var(--bark); }
+.pill.why { background: #FFF3E0; color: #BF360C; }
+.pill.done { background: #E8F5E9; color: #2E7D32; }
+.pill.warn { background: #FFEBEE; color: #C62828; }
+.client textarea { width: 100%; min-height: 6.2rem; resize: vertical; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: #FBF8F4; padding: .6rem .75rem; font-size: .84rem; line-height: 1.45; color: var(--charcoal); }
+.client textarea:focus { outline: none; border-color: var(--terracotta); }
+.under { display: flex; flex-wrap: wrap; gap: .4rem .7rem; align-items: center; margin-top: .35rem; font-size: .75rem; color: var(--bark); }
+.under .spacer { flex: 1; }
+.link { background: none; border: none; color: var(--terracotta2); text-decoration: underline; cursor: pointer; font-size: .75rem; padding: 0; }
+.ko { color: #C62828; }
+.aside-row { display: flex; gap: .4rem .9rem; align-items: center; flex-wrap: wrap; padding: .6rem 0; border-top: 1px solid var(--border); font-size: .84rem; }
+.aside-row:first-child { border-top: none; }
+.aside-row .who { flex: 1 1 11rem; min-width: 0; }
+.aside-row small { color: var(--bark); }
+@media (max-width: 760px) {
+  .client { grid-template-columns: 1.4rem minmax(0, 1fr); }
+  .client .msg { grid-column: 1 / -1; }
+  .client textarea { min-height: 8.6rem; }
+  #btnSend { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<nav class="admin-nav" id="adminNav"></nav>
+<div id="toast" class="toast"></div>
+
+<div class="container">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Colis retournés</h1>
+      <div class="page-sub">Dépose le fichier exporté de Yalidine : la page garde les clients absents ou injoignables, laisse de côté ceux qui ont annulé, et prépare un message pour chacun.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label class="drop" id="drop" for="file">
+      <b>📄 Choisir le fichier Excel de Yalidine</b>
+      <small>ou le glisser ici (.xlsx exporté depuis la liste des colis)</small>
+    </label>
+    <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    <div id="fileInfo" class="form-hint" style="margin-top:.6rem;"></div>
+    <div id="smsInfo" class="form-hint ko" style="margin-top:.3rem;" hidden></div>
+  </div>
+
+  <div id="listWrap" hidden>
+    <div class="toolbar">
+      <h2 id="titre"></h2>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" id="btnAll" type="button">Tout cocher</button>
+      <button class="btn btn-ghost btn-sm" id="btnNone" type="button">Tout décocher</button>
+      <button class="btn btn-primary" id="btnSend" type="button" disabled></button>
+    </div>
+    <p class="form-hint" style="margin-bottom:.8rem;">Le bouton du haut envoie par SMS à tous ceux qui sont cochés. Pour WhatsApp, c'est client par client : la conversation s'ouvre avec le message prêt. Tu peux corriger chaque message ici ; le texte de départ se change dans <a href="settings.html#sms">Réglages › Textes SMS</a>.</p>
+    <div id="rows"></div>
+    <div class="panel" id="asideWrap" style="margin-top:1.4rem;" hidden>
+      <h2>Laissés de côté</h2>
+      <div class="panel-sub">Ils ne reçoivent rien. Tu peux en rajouter un à la main.</div>
+      <div id="aside"></div>
+    </div>
+  </div>
+</div>
+
+<script src="admin-common.js"></script>
+<script src="xlsx-lite.js"></script>
+<script src="retours.js"></script>
+<script>
+renderNav('retours.html');
+
+// La liste reste dans cet onglet (WhatsApp peut fermer la page sur un téléphone) ;
+// elle disparaît avec l'onglet ou à la déconnexion.
+const SESSION_KEY = 'nidly_retours';
+let rows = [], fichier = '', autres = 0, tests = 0;
+let SMS_CFG = null, relances = {}, relancesOk = false, envoi = false;
+
+const parKey = k => rows.find(o => String(o.key) === String(k));
+const total = v => { const n = Math.round(Number(v) || 0); return n ? `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} DA` : ''; };
+const pl = (n, un, plus) => `${n} ${n > 1 ? plus : un}`;
+const relance = o => (o.tracking ? relances[o.tracking] : null) || null;
+const garde = o => o.relancer || o.ajoute;
+
+function texteDepart(o) {
+  const vars = {
+    client: o.client, prenom: o.client, nom: o.client, boutique: SETTINGS?.shop_name || 'Nidly',
+    articles_ligne: o.articles, articles: o.articles, tracking: o.tracking, commune: o.commune, wilaya: o.wilaya,
+    total: total(o.total).replace(' DA', ''), raison: Retours.RAISONS[o.cat]?.texte || "la livraison n'a pas pu se faire"
+  };
+  return fillTemplate(SETTINGS?.sms_templates?.returned ?? DEFAULT_SETTINGS_CLIENT.sms_templates.returned, vars)
+    .replace(/ ?\( ?\)/g, '').replace(/ +([,.])/g, '$1');
+}
+const texte = o => (o.texte ?? texteDepart(o));
+
+function compte(txt) {
+  const unicode = /[^A-Za-z0-9 \n\r@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ!"#¤%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\[\]~|€\\]/.test(txt);
+  const n = txt.length <= (unicode ? 70 : 160) ? 1 : Math.ceil(txt.length / (unicode ? 67 : 153));
+  return `${txt.length} caractères · ${n} SMS`;
+}
+// Ce qui empêche d'envoyer ce message
+function bloque(o) {
+  const t = texte(o).trim();
+  if (!toWaNumber(o.phone)) return 'numéro invalide';
+  if (!t) return 'message vide';
+  if (t.length > 640) return 'message trop long (640 au maximum)';
+  const v = t.match(/\{\w+\}/);
+  return v ? `${v[0]} n'est pas rempli` : '';
+}
+
+function garder() {
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ rows, fichier, autres, tests })); } catch { /* ignore */ }
+}
+
+function carte(o) {
+  const r = relance(o), b = bloque(o);
+  const tags = [
+    `<span class="pill why" title="${esc(o.raisons.map((x, i) => `${i + 1}. ${x}`).join('\n'))}">${esc(o.label)}${o.raisons.length > 1 ? ` · ${o.raisons.length} tentatives` : ''}</span>`,
+    r ? `<span class="pill done">${r.via === 'sms' ? 'SMS transmis' : 'WhatsApp ouvert'} le ${esc(fmtDateTime(r.at))}</span>` : '',
+    !o.revenu ? `<span class="pill warn">Pas encore revenu : ${esc(o.statut)}</span>` : '',
+    o.doublon ? '<span class="pill warn">Même numéro qu\'un autre retour</span>' : '',
+    o.autreColis ? '<span class="pill warn">A un autre colis dans ce fichier</span>' : ''
+  ].filter(Boolean).join('');
+  return `<div class="client${o.checked ? '' : ' off'}" data-k="${o.key}">
+    <input type="checkbox" data-act="check" aria-label="Choisir ${esc(o.client || o.phone)}" ${o.checked ? 'checked' : ''} ${toWaNumber(o.phone) ? '' : 'disabled'}>
+    <div>
+      <div class="name" dir="auto">${esc(o.client || 'Sans nom')}</div>
+      <div class="line">${esc(o.phone)} · ${esc([...new Set([o.commune, o.wilaya].filter(Boolean))].join(', '))}</div>
+      <div class="line">${esc([o.articles, total(o.total)].filter(Boolean).join(' · '))}</div>
+      <div class="line">${esc(o.tracking)}${o.revenu && o.retourLe ? ` · revenu le ${esc(fmtDate(o.retourLe))}` : ''}</div>
+      <div class="tags">${tags}</div>
+    </div>
+    <div class="msg">
+      <textarea data-act="texte" dir="auto" maxlength="640" aria-label="Message pour ${esc(o.client || o.phone)}">${esc(texte(o))}</textarea>
+      <div class="under">
+        <span class="cpt">${esc(compte(texte(o)))}</span>
+        <span class="ko err">${esc(o.erreur || b)}</span>
+        <span class="spacer"></span>
+        ${r ? '<button class="link" type="button" data-act="retirer" title="Si le message n\'est finalement pas parti">Pas envoyé ?</button>' : ''}
+        ${o.ajoute ? '<button class="link" type="button" data-act="enlever">Remettre de côté</button>' : ''}
+        <button class="btn-xs btn-xs-wa" type="button" data-act="wa">${WA_ICON} WhatsApp</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function barre() {
+  const n = rows.filter(o => garde(o) && o.checked).length, btn = document.getElementById('btnSend');
+  if (envoi) return;
+  btn.disabled = !n || !SMS_CFG?.configured || !relancesOk;
+  btn.textContent = n ? `📱 Envoyer ${n} SMS` : '📱 Envoyer les SMS';
+}
+
+function render() {
+  document.getElementById('listWrap').hidden = !rows.length;
+  if (!rows.length) return;
+  const list = rows.filter(garde), cote = rows.filter(o => !garde(o)), faits = list.filter(relance).length;
+  document.getElementById('titre').textContent = `${pl(list.length, 'client', 'clients')} à relancer${faits ? `, dont ${faits} déjà fait${faits > 1 ? 's' : ''}` : ''}`;
+  document.getElementById('rows').innerHTML = list.map(carte).join('') || '<div class="panel">Personne à relancer dans ce fichier.</div>';
+  document.getElementById('asideWrap').hidden = !cote.length;
+  document.getElementById('aside').innerHTML = cote.map(o => `<div class="aside-row" data-k="${o.key}">
+      <span class="who"><b dir="auto">${esc(o.client || 'Sans nom')}</b><br><small>${esc([o.phone, o.articles].filter(Boolean).join(' · '))}</small></span>
+      <span class="pill">${esc(o.label)}</span>
+      <button class="btn btn-ghost btn-sm" type="button" data-act="ajouter">Relancer quand même</button>
+    </div>`).join('');
+  barre();
+}
+
+function infoFichier() {
+  const cote = rows.filter(o => !o.relancer).length;
+  document.getElementById('fileInfo').textContent = !fichier ? '' :
+    `${fichier} : ${pl(rows.length, 'retour', 'retours')}, ${rows.length - cote} à relancer et ${cote} de côté.` +
+    (autres ? ` ${pl(autres, 'colis non retourné ignoré', 'colis non retournés ignorés')}.` : '') +
+    (tests ? ` ${pl(tests, 'colis de test ignoré', 'colis de test ignorés')}.` : '');
+}
+
+async function chargerRelances() {
+  try { relances = (await api('/api/retours/relances')).relances || {}; relancesOk = true; }
+  catch { relancesOk = false; }
+  avertir();
+}
+function avertir() {
+  const el = document.getElementById('smsInfo');
+  const msg = !SMS_CFG?.configured ? '⚠️ SMS non configuré : ajoute SMS_GATEWAY_USER et SMS_GATEWAY_PASSWORD dans Render. WhatsApp marche quand même.'
+    : !relancesOk ? "⚠️ Impossible de lire la liste des clients déjà relancés : les SMS sont bloqués pour ne pas écrire deux fois. Recharge la page." : '';
+  el.textContent = msg; el.hidden = !msg;
+}
+
+async function loadFile(file) {
+  if (!file || envoi) return;
+  if (!/\.xlsx$/i.test(file.name)) { showToast('Choisis un fichier .xlsx'); return; }
+  document.getElementById('fileInfo').textContent = 'Lecture…';
+  try {
+    const [table] = await Promise.all([file.arrayBuffer().then(readXlsxRows), chargerRelances()]);
+    const r = Retours.lireRetours(table, { nomTest: (SETTINGS || DEFAULT_SETTINGS_CLIENT).calculator?.exclude_test_name || '' });
+    rows = r.colis; autres = r.autres; tests = r.tests; fichier = file.name;
+    rows.forEach(o => { o.checked = o.relancer && o.revenu && !o.doublon && !o.autreColis && !relance(o) && !!toWaNumber(o.phone); });
+    if (!rows.length) showToast('Aucun colis retourné dans ce fichier', 5000);
+  } catch (e) {
+    rows = []; fichier = '';
+    showToast('❌ ' + (e.message || 'Fichier illisible'), 6000);
+  }
+  garder(); infoFichier(); render();
+}
+
+document.getElementById('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+const drop = document.getElementById('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+document.getElementById('rows').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'texte') return;
+  const el = e.target.closest('.client'), o = parKey(el.dataset.k);
+  o.texte = e.target.value; o.erreur = '';
+  el.querySelector('.cpt').textContent = compte(o.texte);
+  el.querySelector('.err').textContent = bloque(o);
+  garder();
+});
+document.getElementById('rows').addEventListener('change', e => {
+  if (e.target.dataset.act !== 'check') return;
+  const el = e.target.closest('.client');
+  parKey(el.dataset.k).checked = e.target.checked;
+  el.classList.toggle('off', !e.target.checked);
+  garder(); barre();
+});
+document.getElementById('listWrap').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const o = parKey(b.closest('[data-k]').dataset.k), act = b.dataset.act;
+  if (envoi && act !== 'wa') return;
+  if (act === 'ajouter') { o.ajoute = true; o.checked = !relance(o) && !!toWaNumber(o.phone); }
+  else if (act === 'enlever') { o.ajoute = false; o.checked = false; }
+  else if (act === 'retirer') {
+    try { await api('/api/retours/relances', { method: 'POST', body: { tracking: o.tracking, retirer: true } }); delete relances[o.tracking]; }
+    catch (err) { showToast('❌ ' + err.message, 5000); return; }
+  } else if (act === 'wa') {
+    const pb = bloque(o);
+    if (pb) { showToast('⚠️ ' + pb); return; }
+    const r = relance(o);
+    if (r && !confirm(`Ce client a déjà été relancé le ${fmtDateTime(r.at)}. Lui écrire encore ?`)) return;
+    if (!openWa(o.phone, texte(o).trim())) return;
+    o.checked = false;
+    relances[o.tracking] = { at: new Date().toISOString(), via: 'whatsapp' };
+    api('/api/retours/relances', { method: 'POST', body: { tracking: o.tracking } })
+      .catch(() => showToast("⚠️ WhatsApp ouvert, mais ce client n'a pas pu être noté comme relancé", 6000));
+  }
+  garder(); render();
+});
+document.getElementById('btnAll').addEventListener('click', () => {
+  rows.forEach(o => { if (garde(o) && !relance(o) && !o.doublon && toWaNumber(o.phone)) o.checked = true; }); garder(); render();
+});
+document.getElementById('btnNone').addEventListener('click', () => { rows.forEach(o => { o.checked = false; }); garder(); render(); });
+
+document.getElementById('btnSend').addEventListener('click', async e => {
+  const btn = e.currentTarget, list = rows.filter(o => garde(o) && o.checked);
+  if (!list.length || envoi) return;
+  const mauvais = list.filter(bloque);
+  if (mauvais.length) { showToast(`⚠️ ${mauvais[0].client || mauvais[0].phone} : ${bloque(mauvais[0])}`, 6000); return; }
+  const encore = list.filter(relance).length, enRoute = list.filter(o => !o.revenu).length;
+  const ok = await confirmDialog({
+    title: `Envoyer ${list.length} SMS ?`,
+    text: `Les SMS partent de ton téléphone Android, un par client. Exemple pour ${list[0].client || list[0].phone} :\n\n${texte(list[0]).trim()}` +
+      (encore ? `\n\n⚠️ ${encore} ${encore > 1 ? 'ont' : 'a'} déjà été relancé${encore > 1 ? 's' : ''}.` : '') +
+      (enRoute ? `\n\n⚠️ ${enRoute} colis ${enRoute > 1 ? 'ne sont pas encore revenus' : "n'est pas encore revenu"} chez toi.` : ''),
+    okLabel: `Envoyer ${list.length} SMS`
+  });
+  if (!ok) return;
+  envoi = true; btn.disabled = true;
+  // Par paquets de 4 : chaque requête reste courte et la liste avance au fur et à mesure
+  let faits = 0, rates = 0, stop = '';
+  for (let i = 0; i < list.length && !stop; i += 4) {
+    const part = list.slice(i, i + 4);
+    btn.textContent = `Envoi… ${Math.min(i + 4, list.length)}/${list.length}`;
+    try {
+      const r = await api('/api/sms/returned-send', {
+        method: 'POST',
+        body: { items: part.map(o => ({ tracking: o.tracking, phone: o.phone, text: texte(o).trim(), encore: !!relance(o) })) }
+      });
+      for (const x of r.results || []) {
+        const o = part.find(p => p.tracking === x.tracking);
+        if (!o) continue;
+        if (x.ok) { faits++; o.checked = false; o.erreur = ''; relances[o.tracking] = { at: new Date().toISOString(), via: 'sms' }; }
+        else { rates++; o.erreur = x.error; if (/SMS non configuré|Identifiants SMS/.test(x.error || '')) stop = x.error; }
+      }
+    } catch (err) {
+      stop = err.message || 'Erreur';
+      await chargerRelances(); // une partie du paquet est peut-être partie : on relit ce que le serveur a noté
+      part.forEach(o => { if (relance(o)) { o.checked = false; } else o.erreur = 'Pas sûr que ce SMS soit parti : regarde dans SMSGate avant de renvoyer'; });
+    }
+    garder(); render();
+  }
+  envoi = false;
+  showToast(stop ? `❌ ${stop}${faits ? ` (${faits} SMS transmis avant)` : ''}` : `📱 ${faits} SMS transmis au téléphone${rates ? ` · ${rates} non envoyé(s)` : ''}`, stop || rates ? 9000 : 4000);
+  render();
+});
+
+(async function init() {
+  await loadSettings();
+  try { SMS_CFG = await api('/api/sms/config'); } catch { SMS_CFG = { configured: false }; }
+  await chargerRelances();
+  try { const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); if (s?.rows?.length && !rows.length) ({ rows, fichier, autres, tests } = s); } catch { /* ignore */ }
+  rows.forEach(o => { if (relance(o)) o.checked = false; });
+  infoFichier(); render();
+})();
+</script>
+</body>
+</html>

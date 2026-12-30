@@ -127,5 +127,5 @@ module.exports = function registerSms(app, deps) {
     } catch (err) { sendError(res, err, 'Envoi SMS impossible'); }
   });
 
-  return { configured };
+  return { configured, sendSms };
 };

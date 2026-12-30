@@ -367,7 +367,8 @@ const DEFAULT_SETTINGS = {
   sms_templates: {
     confirm: "Bonjour {prenom}, ici {boutique}. Nous avons bien enregistré votre commande ({articles_ligne}), total {total} DA. Merci de la confirmer en répondant à ce SMS. {infos_baridimob}",
     reminder: "Bonjour {prenom}, petit rappel de {boutique} : votre commande ({articles_ligne}, {total} DA) attend encore votre confirmation. Merci de répondre à ce SMS.",
-    arrived: "Bonjour, j'espère que vous allez bien. Votre commande des boîtes de rangement est arrivée au niveau du bureau : {bureau}."
+    arrived: "Bonjour, j'espère que vous allez bien. Votre commande des boîtes de rangement est arrivée au niveau du bureau : {bureau}.",
+    returned: "Bonjour {client}, c'est {boutique}. Votre commande ({articles_ligne}) nous est revenue : {raison}. La voulez-vous toujours ? Si oui, répondez OUI et on vous la renvoie."
   },
   parcel_defaults: { weight: 0.5, length: 20, width: 15, height: 10, do_insurance: true, freeshipping: false },
   calculator: {
@@ -419,7 +420,7 @@ function sanitizeSettings(input) {
   }
   if (isPlainObject(input.sms_templates)) {
     s.sms_templates = {};
-    for (const k of ['confirm', 'reminder', 'arrived']) {
+    for (const k of ['confirm', 'reminder', 'arrived', 'returned']) {
       if (input.sms_templates[k] !== undefined) s.sms_templates[k] = String(input.sms_templates[k] ?? '').slice(0, 640);
     }
   }
@@ -1755,6 +1756,9 @@ const whatsapp = require('./server/whatsapp')(app, {
 
 // ─── SMS via un téléphone Android (SMS Gateway for Android) ─────────────────
 const sms = require('./server/sms')(app, { authMiddleware, getSettings, dbGetOrderRow, rowToOrder });
+
+// ─── Colis retournés : relance des clients (page « Colis retournés ») ────────
+require('./server/retours')(app, { supabase, authMiddleware, sms, userError, sendError });
 
 // ─── Produits, lots, photos et stock (page « Produits » de l'admin) ──────────
 const catalog = require('./server/catalog')(app, { supabase, authMiddleware, userError, sendError, pages });
